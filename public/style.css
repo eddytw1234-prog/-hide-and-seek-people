@@ -49,9 +49,9 @@ input[type=text]:focus, select:focus { outline: 2px solid #3b82f6; }
 #hud .quests .q b { color: #ffd54f; }
 #hud .killfeed { top: 14px; right: 14px; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
 #hud .killfeed .k { background: rgba(12,18,28,.62); padding: 4px 10px; border-radius: 8px; font-size: 13px; }
-#crosshair { position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; transform: translate(-50%, -50%); }
+#crosshair { position: absolute; left: 50%; top: 56%; width: 22px; height: 34px; transform: translate(-50%, -50%); }
 #crosshair::before, #crosshair::after { content: ""; position: absolute; background: rgba(255,255,255,.85); box-shadow: 0 0 3px rgba(0,0,0,.8); }
-#crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+#crosshair::before { left: 10px; top: 0; width: 2px; height: 34px; }
 #crosshair::after { top: 10px; left: 0; height: 2px; width: 22px; }
 #crosshair.hit::before, #crosshair.hit::after { background: #ff5252; }
 #crosshair.third::before, #crosshair.third::after { background: #ff5252; }

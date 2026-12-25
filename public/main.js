@@ -1460,6 +1460,14 @@ function frame(now) {
         }
       }
     }
+    // 任務 NPC 位置
+    mctx.fillStyle = '#ffeb3b';
+    for (const c of chars.values()) {
+      if (c.kind !== 'npc' || c.npcKind !== 'quest') continue;
+      const qx = (c.x + S / 2) * sc;
+      const qz = (c.z + S / 2) * sc;
+      mctx.beginPath(); mctx.arc(qx, qz, 3, 0, Math.PI * 2); mctx.fill();
+    }
     mctx.fillStyle = '#3b82f6';
     const sx = (local.x + S / 2) * sc;
     const sz = (local.z + S / 2) * sc;
