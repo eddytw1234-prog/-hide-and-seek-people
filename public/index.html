@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>人物躲貓貓 — 3D 連機原型</title>
+<link rel="stylesheet" href="/style.css">
+<script type="importmap">
+{ "imports": { "three": "/three/build/three.module.js" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- 主選單 -->
+<div id="menu" class="overlay">
+  <div class="panel">
+    <h1>人物躲貓貓</h1>
+    <p class="sub">玩家混在大量 NPC 之中。找出其他玩家並擊殺，最後存活者獲勝。NPC 的外觀完全複製某一位玩家的外貌。</p>
+    <div class="row">
+      <label>名字</label>
+      <input id="nameInput" type="text" maxlength="12" placeholder="輸入你的名字">
+      <button id="helloBtn">確認</button>
+      <span id="helloStatus" class="sub" style="margin:0"></span>
+      <span class="spacer"></span>
+      <span>場外金幣：<span id="menuCoins" class="coin">-</span></span>
+    </div>
+    <div class="row" style="margin-top: 14px;">
+      <button id="openDrawBtn" class="ghost">抽獎盤（500 場外金幣）</button>
+      <span class="spacer"></span>
+      <span>預設外貌：</span>
+      <select id="defaultAppSelect"><option value="random">每局隨機常見外貌</option></select>
+    </div>
+    <h3>選擇地圖</h3>
+    <div id="mapCards" class="maps"></div>
+    <p class="small-note">原型規則：規格人數為 3–10 人；原型允許 1 人開局測試。新玩家起始場外金幣 600。地圖房間為公開房間，同一張地圖最多 10 人。</p>
+  </div>
+</div>
+
+<!-- 抽獎盤 -->
+<div id="drawModal" class="overlay hidden">
+  <div class="panel" style="max-width: 640px;">
+    <div class="row"><h2>抽獎盤</h2><span class="spacer"></span><span>場外金幣：<span id="drawCoins" class="coin">-</span></span></div>
+    <p class="sub">每次抽獎 500 場外金幣。抽到已擁有的獎品會轉換成場外金幣。</p>
+    <table class="prize-table">
+      <thead><tr><th>等級</th><th>機率</th><th>獎品</th><th>重複轉換</th></tr></thead>
+      <tbody>
+        <tr><td class="tier-SSR">SSR</td><td>1%</td><td>稀有時裝（3 件）</td><td>1500</td></tr>
+        <tr><td class="tier-SR">SR</td><td>9%</td><td>稀有時裝（5 件）</td><td>500</td></tr>
+        <tr><td class="tier-R">R</td><td>30%</td><td>常見外貌（可鎖定使用）</td><td>200</td></tr>
+        <tr><td class="tier-N">N</td><td>60%</td><td>常見外貌（可鎖定使用）</td><td>100</td></tr>
+      </tbody>
+    </table>
+    <div id="drawResult"></div>
+    <div class="row" style="margin-top: 14px;">
+      <button id="drawBtn">抽獎（500）</button>
+      <span class="spacer"></span>
+      <button id="closeDrawBtn" class="ghost">關閉</button>
+    </div>
+    <h3>已擁有</h3>
+    <div id="ownedList" class="sub" style="margin:0"></div>
+  </div>
+</div>
+
+<!-- 大廳 -->
+<div id="lobby" class="overlay hidden">
+  <div class="panel" style="max-width: 700px;">
+    <div class="row"><h2 id="lobbyTitle">房間</h2><span class="spacer"></span><span>場外金幣：<span id="lobbyCoins" class="coin">-</span></span></div>
+    <p class="sub" id="lobbyFee"></p>
+    <table class="player-list">
+      <thead><tr><th>玩家</th><th>本局外貌</th><th>身分</th></tr></thead>
+      <tbody id="lobbyPlayers"></tbody>
+    </table>
+    <h3>選擇本局外貌</h3>
+    <div class="row">
+      <select id="lobbyAppSelect"><option value="random">每局隨機常見外貌</option></select>
+      <span class="sub" style="margin:0">抽到的常見外貌與時裝可在這裡選用，並成為往後預設。</span>
+    </div>
+    <div class="row" style="margin-top: 16px;">
+      <label id="spectatorWrap" class="row" style="gap:6px;"><input type="checkbox" id="spectatorCheck" checked> 開啟旁觀功能（死亡玩家可看所有玩家位置）</label>
+      <span class="spacer"></span>
+      <button id="leaveRoomBtn" class="ghost">離開房間</button>
+      <button id="startBtn">開始對局</button>
+    </div>
+    <p class="small-note">房主才能開始對局與切換旁觀功能。開局時扣除入場費（地圖權重）。規格人數 3–10 人，原型允許 1 人測試。</p>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud" class="hidden">
+  <div class="box top-left">
+    <div>子彈：<b id="hudAmmo">0</b></div>
+    <div>局內金幣：<span id="hudCoins" class="coin">0</span></div>
+    <div>存活玩家：<b id="hudAlive">0</b></div>
+  </div>
+  <div class="box top-center">
+    <div id="hudTimer">00:00</div>
+    <small id="hudSub">距離 NPC 開始離場：06:00</small>
+  </div>
+  <div class="box quests hidden" id="questBox">
+    <b>任務進度</b>
+    <div id="questList"></div>
+    <div class="sub" id="questCount" style="margin:6px 0 0"></div>
+  </div>
+  <div class="killfeed" id="killfeed"></div>
+  <div id="crosshair"></div>
+  <div class="box hidden" id="interactPrompt"></div>
+  <div id="invisBanner" class="hidden"></div>
+  <div id="spectatorBanner" class="hidden">旁觀中 — 不能開槍、買東西、做任務</div>
+  <div class="controls">WASD 移動 ・ Shift 奔跑 ・ 滑鼠 轉視角 ・ 左鍵 開槍 ・ E 互動 ・ V 切換視角 ・ Esc 解除滑鼠鎖定</div>
+  <button id="soloEndBtn" class="ghost small hidden">結束單人測試對局</button>
+</div>
+
+<!-- 商店 -->
+<div id="shopModal" class="overlay hidden">
+  <div class="panel" style="max-width: 620px;">
+    <div class="row"><h2>商人 NPC</h2><span class="spacer"></span><span>局內金幣：<span id="shopCoins" class="coin">0</span></span></div>
+    <div id="shopItems"></div>
+    <div class="row" style="margin-top: 14px;"><span class="spacer"></span><button id="closeShopBtn" class="ghost">離開商店</button></div>
+  </div>
+</div>
+
+<!-- 任務對話框 -->
+<div id="dialogModal" class="overlay hidden">
+  <div class="panel" style="max-width: 480px;">
+    <h2 id="dialogTitle">任務 NPC</h2>
+    <p id="dialogText" style="line-height:1.6; font-size:15px;"></p>
+    <div class="row" style="margin-top: 16px;"><span class="spacer"></span><button id="closeDialogBtn">關閉</button></div>
+  </div>
+</div>
+
+<!-- 線索卡 -->
+<div id="clueModal" class="overlay hidden">
+  <div class="panel" style="max-width: 640px;">
+    <h2>線索卡</h2>
+    <p class="sub">一名隨機存活玩家的外貌（購買當下的快照）</p>
+    <div class="clue-card-wrap">
+      <div class="clue-card"><canvas id="clueFront" width="180" height="240"></canvas><div class="label">正面</div></div>
+      <div class="clue-card"><canvas id="clueBack" width="180" height="240"></canvas><div class="label">背面</div></div>
+    </div>
+    <div class="row" style="margin-top: 16px;"><span class="spacer"></span><button id="closeClueBtn">關閉</button></div>
+  </div>
+</div>
+
+<!-- 結算 -->
+<div id="endModal" class="overlay hidden">
+  <div class="panel" style="max-width: 620px;">
+    <h2>結算</h2>
+    <p class="sub" id="endSub"></p>
+    <table class="result-table">
+      <thead><tr><th>名次</th><th>玩家</th><th>擊殺</th><th>獎金（場外金幣）</th></tr></thead>
+      <tbody id="endTable"></tbody>
+    </table>
+    <div class="row" style="margin-top: 16px;"><span class="spacer"></span><button id="closeEndBtn">返回大廳</button></div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+<script type="module" src="/main.js"></script>
+</body>
+</html>

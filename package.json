@@ -1,0 +1,17 @@
+{
+  "name": "hide-and-seek-people",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "人物躲貓貓 3D 連機原型",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "three": "^0.170.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^26.3.0"
+  }
+}
