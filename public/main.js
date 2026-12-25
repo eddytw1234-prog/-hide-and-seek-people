@@ -215,12 +215,12 @@ function refreshOwnedUI() {
   $('ownedList').textContent = ownedList;
 }
 
-const MAP_ICONS = { stalls: '🛒', fair: '🎪', expo: '🏛️' };
-const MAP_THEME_NAME = { stalls: '戶外攤販', fair: '園遊會', expo: '室內博覽會' };
+const MAP_ICONS = { stalls: '🛒', fair: '🏰', expo: '🗝️' };
+const MAP_THEME_NAME = { stalls: '小鎮市集', fair: '城堡慶典', expo: '古堡迷宮' };
 const MAP_BG = {
-  stalls: 'linear-gradient(135deg,#7cb342,#aed581)',
+  stalls: 'linear-gradient(135deg,#7cb342,#d7c7a4)',
   fair: 'linear-gradient(135deg,#ff8a65,#ffd54f)',
-  expo: 'linear-gradient(135deg,#546e7a,#90a4ae)',
+  expo: 'linear-gradient(135deg,#455a64,#90a4ae)',
 };
 
 function refreshMapCards() {
@@ -543,45 +543,25 @@ function charModelName(app) {
   return COMMON_CHARS[(idx >= 0 ? idx : 0) % COMMON_CHARS.length];
 }
 const charUrl = (name) => `/assets/characters/${name}.glb`;
-const MAP_PATHS = {
-  building_market_red: 'buildings/red/building_market_red', building_market_blue: 'buildings/blue/building_market_blue',
-  building_market_green: 'buildings/green/building_market_green', building_market_yellow: 'buildings/yellow/building_market_yellow',
-  building_tavern_red: 'buildings/red/building_tavern_red', building_tavern_blue: 'buildings/blue/building_tavern_blue',
-  building_tavern_green: 'buildings/green/building_tavern_green', building_tavern_yellow: 'buildings/yellow/building_tavern_yellow',
-  building_home_A_red: 'buildings/red/building_home_A_red', building_home_A_blue: 'buildings/blue/building_home_A_blue',
-  building_home_B_red: 'buildings/red/building_home_B_red', building_home_B_blue: 'buildings/blue/building_home_B_blue',
-  building_home_A_green: 'buildings/green/building_home_A_green', building_home_A_yellow: 'buildings/yellow/building_home_A_yellow',
-  building_blacksmith_red: 'buildings/red/building_blacksmith_red', building_church_red: 'buildings/red/building_church_red',
-  wall_straight: 'buildings/neutral/wall_straight', fence_wood_straight: 'buildings/neutral/fence_wood_straight',
-  fence_stone_straight: 'buildings/neutral/fence_stone_straight',
-  tent: 'decoration/props/tent', barrel: 'decoration/props/barrel', crate_A_big: 'decoration/props/crate_A_big',
-  crate_long_A: 'decoration/props/crate_long_A', resource_lumber: 'decoration/props/resource_lumber',
-  resource_stone: 'decoration/props/resource_stone', flag_red: 'decoration/props/flag_red', flag_blue: 'decoration/props/flag_blue',
-  flag_green: 'decoration/props/flag_green', flag_yellow: 'decoration/props/flag_yellow', sack: 'decoration/props/sack',
-  wheelbarrow: 'decoration/props/wheelbarrow', pallet: 'decoration/props/pallet',
-  tree_single_A: 'decoration/nature/tree_single_A', tree_single_B: 'decoration/nature/tree_single_B',
-  trees_A_medium: 'decoration/nature/trees_A_medium', rock_single_A: 'decoration/nature/rock_single_A', rock_single_B: 'decoration/nature/rock_single_B',
-};
+const MAP_PATHS = {};
+for (const c of ['red', 'blue', 'green', 'yellow']) {
+  for (const b of ['market', 'tavern', 'home_A', 'home_B', 'blacksmith', 'church', 'castle', 'tower_A', 'tower_B', 'well', 'windmill', 'archeryrange', 'barracks', 'watermill']) {
+    MAP_PATHS[`building_${b}_${c}`] = `buildings/${c}/building_${b}_${c}`;
+  }
+}
+for (const n of ['wall_straight', 'fence_wood_straight', 'fence_stone_straight']) MAP_PATHS[n] = `buildings/neutral/${n}`;
+for (const n of ['tent', 'barrel', 'crate_A_big', 'crate_A_small', 'crate_B_big', 'crate_B_small', 'crate_long_A', 'crate_long_B', 'crate_long_C', 'crate_open', 'resource_lumber', 'resource_stone', 'sack', 'wheelbarrow', 'pallet', 'ladder', 'target', 'weaponrack', 'bucket_arrows', 'bucket_empty', 'bucket_water', 'flag_red', 'flag_blue', 'flag_green', 'flag_yellow']) {
+  MAP_PATHS[n] = `decoration/props/${n}`;
+}
+for (const n of ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_A_large', 'trees_B_medium', 'trees_B_large', 'hills_A_trees', 'mountain_A_grass_trees', 'mountain_B_grass_trees', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_E']) {
+  MAP_PATHS[n] = `decoration/nature/${n}`;
+}
 const mapUrl = (name) => `/assets/map/${MAP_PATHS[name]}.gltf`;
 
-const MARKET_MODELS = ['building_market_red', 'building_market_green', 'building_market_blue', 'building_market_yellow'];
-const TAVERN_MODELS = ['building_tavern_red', 'building_tavern_blue', 'building_tavern_green', 'building_tavern_yellow'];
-const BOOTH_MODELS = ['building_market_red', 'building_market_green', 'building_market_blue', 'building_market_yellow',
-  'building_home_A_red', 'building_home_A_blue', 'building_home_B_red', 'building_home_B_blue', 'building_blacksmith_red', 'building_church_red'];
-const KIND_MODELS = {
-  stalls: { stall: MARKET_MODELS, tree: ['tree_single_A', 'tree_single_B'], bench: ['crate_long_A'], bin: ['barrel'], booth: BOOTH_MODELS.slice(4) },
-  fair: { stall: MARKET_MODELS, tent: TAVERN_MODELS, booth: MARKET_MODELS, tree: ['tree_single_A', 'tree_single_B'], bench: ['crate_long_A'], bin: ['barrel'] },
-  expo: { booth: BOOTH_MODELS, tree: ['tree_single_A'], bench: ['crate_long_A'], bin: ['barrel'], stall: MARKET_MODELS },
-};
-const MAP_USAGE = {
-  stalls: ['fence_wood_straight', ...MARKET_MODELS, 'building_home_A_red', 'building_home_A_blue', 'building_home_B_red', 'building_home_B_blue', 'tree_single_A', 'tree_single_B', 'crate_long_A', 'barrel', 'flag_red', 'flag_blue'],
-  fair: ['fence_wood_straight', ...MARKET_MODELS, ...TAVERN_MODELS, 'tree_single_A', 'tree_single_B', 'crate_long_A', 'barrel', 'flag_red', 'flag_yellow', 'flag_blue'],
-  expo: ['wall_straight', ...BOOTH_MODELS, 'crate_long_A', 'barrel', 'flag_red', 'flag_blue'],
-};
 let mapTemplates = new Map();
-function buildMapTemplates(theme) {
+function buildMapTemplates(names) {
   mapTemplates = new Map();
-  for (const name of MAP_USAGE[theme] || []) {
+  for (const name of names) {
     const gltf = getGltf(mapUrl(name));
     if (!gltf) continue;
     const box = new THREE.Box3().setFromObject(gltf.scene);
@@ -600,25 +580,23 @@ function placeBoxModel(g, name, b) {
   if (!t || t.w <= 0 || t.d <= 0 || t.h <= 0) return false;
   let mw = t.w, md = t.d, rotY = 0;
   if ((b.w >= b.d) !== (mw >= md)) { rotY = Math.PI / 2; const sw = mw; mw = md; md = sw; }
-  let s = Math.min(b.w / mw, b.d / md) * 1.15;
-  s = Math.min(s, (b.h * 1.2) / t.h);
-  if (b.kind === 'tree') s = (b.h * 0.98) / t.h;
+  const s = Math.min(b.w / mw, b.d / md, (b.h * 1.1) / t.h);
   const c = t.scene.clone(true);
   c.position.set(b.x - (rotY ? t.cz : t.cx) * s, -t.minY * s, b.z - (rotY ? -t.cx : t.cz) * s);
-  c.rotation.y = rotY + (b.kind === 'tree' ? hash01(b.x, b.z) * Math.PI * 2 : 0);
+  c.rotation.y = rotY + ((b.kind === 'tree' || b.kind === 'scenery') ? hash01(b.x, b.z) * Math.PI * 2 : 0);
   c.scale.setScalar(s);
   g.add(c);
   return true;
 }
 function placeWallBox(g, b, theme) {
-  const name = theme === 'expo' ? 'wall_straight' : 'fence_wood_straight';
+  const name = b.model || (theme === 'expo' ? 'wall_straight' : 'fence_wood_straight');
   const t = mapTemplates.get(name);
   if (!t || t.h <= 0) return false;
   const longX = b.w >= b.d;
   const len = longX ? b.w : b.d, thick = longX ? b.d : b.w;
   const modelLongX = t.w >= t.d;
   const along = modelLongX ? t.w : t.d, across = modelLongX ? t.d : t.w;
-  const tiles = Math.max(1, Math.round(len / (theme === 'expo' ? 4.0 : 3.0)));
+  const tiles = Math.max(1, Math.round(len / (b.tile || (theme === 'expo' ? 4.0 : 3.0))));
   const tileLen = len / tiles;
   for (let i = 0; i < tiles; i++) {
     const off = -len / 2 + tileLen * (i + 0.5);
@@ -695,79 +673,45 @@ function buildMapInto(mapData) {
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = 0;
   g.add(ground);
+  // 廣場與道路（貼在地面上的薄面）
+  for (const p of mapData.paths || []) {
+    const geo = p.r ? new THREE.CircleGeometry(p.r, 44) : new THREE.PlaneGeometry(p.w, p.d);
+    const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: p.color }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(p.x, 0.015, p.z);
+    g.add(mesh);
+  }
   // 地面中央圓形起始區標記
   const ring = new THREE.Mesh(new THREE.RingGeometry(6.4, 6.8, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
-  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.02; g.add(ring);
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
 
   for (const b of mapData.boxes) {
-    if (b.kind === 'gate' || !b.solid) continue;
+    if (b.kind === 'gate') continue;
     const { x, z, w, d, h, color, kind } = b;
     if (kind === 'wall') {
       if (placeWallBox(g, b, mapData.theme)) continue;
-      addBox(g, w, h, d, x, h / 2, z, color);
-    } else if (kind !== 'lamp' && kind !== 'pillar' && kind !== 'display') {
-      const names = KIND_MODELS[mapData.theme]?.[kind];
-      if (names && names.length) {
-        const name = names[Math.floor(hash01(x, z) * names.length) % names.length];
-        if (placeBoxModel(g, name, b)) continue;
-      }
+      if (b.solid) addBox(g, w, h, d, x, h / 2, z, color);
+      continue;
     }
-    if (kind === 'stall') {
-      const c = new THREE.Color(color);
-      addBox(g, w, 1.05, d, x, 0.525, z, '#' + c.clone().multiplyScalar(0.72).getHexString());
-      addBox(g, w + 0.5, 0.16, d + 0.5, x, h, z, color);
-      const off = 0.25;
-      addBox(g, 0.12, h, 0.12, x - w / 2 + off, h / 2, z - d / 2 + off, '#5d4037');
-      addBox(g, 0.12, h, 0.12, x + w / 2 - off, h / 2, z - d / 2 + off, '#5d4037');
-      addBox(g, 0.12, h, 0.12, x - w / 2 + off, h / 2, z + d / 2 - off, '#5d4037');
-      addBox(g, 0.12, h, 0.12, x + w / 2 - off, h / 2, z + d / 2 - off, '#5d4037');
-    } else if (kind === 'tent') {
-      const c = new THREE.Color(color);
-      addBox(g, w * 0.8, 2.2, d * 0.8, x, 1.1, z, '#' + c.clone().lerp(new THREE.Color('#ffffff'), 0.45).getHexString());
-      const roof = new THREE.Mesh(new THREE.ConeGeometry(w * 0.78, 1.4, 4), lambert(color));
-      roof.position.set(x, 2.9, z); roof.rotation.y = Math.PI / 4; g.add(roof);
-      addCyl(g, 0.04, 0.04, 0.5, x, 3.8, z, '#757575', 6);
-    } else if (kind === 'booth') {
-      addBox(g, w, h, d, x, h / 2, z, color);
-      addBox(g, w + 0.12, 0.28, d + 0.12, x, h + 0.1, z, '#ffffff');
-      addBox(g, w * 0.5, 0.9, 0.06, x, 1.55, z + d / 2 + 0.02, '#263238');
-    } else if (kind === 'display') {
-      addBox(g, w, h, d, x, h / 2, z, color);
-      addBox(g, w * 0.82, 0.9, d * 0.72, x, h + 0.45, z, '#b3e5fc');
-    } else if (kind === 'tree') {
-      addCyl(g, 0.18, 0.24, 1.9, x, 0.95, z, '#6d4c41', 10);
-      addSphere(g, 1.25, x, 2.8, z, '#43a047');
-      addSphere(g, 0.9, x + 0.35, 3.5, z + 0.1, '#66bb6a');
-    } else if (kind === 'lamp') {
-      addCyl(g, 0.06, 0.09, 4.2, x, 2.1, z, '#37474f', 8);
-      const bulbMat = new THREE.MeshLambertMaterial({ color: '#fff59d', emissive: '#ffd54f', emissiveIntensity: 0.8 });
-      addSphere(g, 0.22, x, 4.35, z, '#fff59d', 1, 1, 1).material = bulbMat;
-    } else if (kind === 'bench') {
-      addBox(g, w, 0.14, d, x, 0.5, z, '#8d6e63');
-      addBox(g, 0.14, 0.5, 0.14, x - w / 2 + 0.15, 0.25, z - d / 2 + 0.12, '#5d4037');
-      addBox(g, 0.14, 0.5, 0.14, x + w / 2 - 0.15, 0.25, z - d / 2 + 0.12, '#5d4037');
-      addBox(g, w, 0.5, 0.1, x, 0.85, z - d / 2 + 0.05, '#795548');
-    } else if (kind === 'bin') {
-      addCyl(g, 0.42, 0.36, 1.1, x, 0.55, z, '#607d8b', 12);
-      addCyl(g, 0.46, 0.46, 0.1, x, 1.14, z, '#455a64', 12);
-    } else if (kind === 'pillar') {
-      addBox(g, w, h, d, x, h / 2, z, color);
-    }
+    if (b.model && placeBoxModel(g, b.model, b)) continue;
+    // 模型載入失敗的備援
+    if (b.solid && kind !== 'tree') addBox(g, w, h, d, x, h / 2, z, color);
   }
 
   // 出口拱門與標示
   for (const e of mapData.exits) {
     const alongZ = Math.abs(e.x) > Math.abs(e.z) ? true : false; // 有沒有在東西邊？
     const horizontal = Math.abs(e.z) > S / 2 - 1; // 北側出口 -> 門沿 x 方向
-    const postA = horizontal ? [e.x - 10, e.z] : [e.x, e.z - 10];
-    const postB = horizontal ? [e.x + 10, e.z] : [e.x, e.z + 10];
-    addCyl(g, 0.22, 0.22, 5, postA[0], 2.5, postA[1], '#ffb300', 10);
-    addCyl(g, 0.22, 0.22, 5, postB[0], 2.5, postB[1], '#ffb300', 10);
-    if (horizontal) addBox(g, 20.5, 0.6, 0.6, e.x, 5.2, e.z, '#ffb300');
-    else addBox(g, 0.6, 0.6, 20.5, e.x, 5.2, e.z, '#ffb300');
+    const half = e.half || 10;
+    const postA = horizontal ? [e.x - half, e.z] : [e.x, e.z - half];
+    const postB = horizontal ? [e.x + half, e.z] : [e.x, e.z + half];
+    addCyl(g, 0.2, 0.2, 4.6, postA[0], 2.3, postA[1], '#ffb300', 10);
+    addCyl(g, 0.2, 0.2, 4.6, postB[0], 2.3, postB[1], '#ffb300', 10);
+    if (horizontal) addBox(g, half * 2 + 0.5, 0.5, 0.5, e.x, 4.8, e.z, '#ffb300');
+    else addBox(g, 0.5, 0.5, half * 2 + 0.5, e.x, 4.8, e.z, '#ffb300');
     const sign = makeTextSprite('出口 ' + e.name, '#000', '#ffd54f', 128);
-    sign.scale.set(4.2, 1.4, 1);
-    sign.position.set(e.x + (e.x > 0 ? -1.5 : 0), 6.4, e.z + (e.z < 0 ? 1.5 : 0));
+    sign.scale.set(3.6, 1.2, 1);
+    sign.position.set(e.x + (e.x > 0 ? -1.5 : 0), 5.8, e.z + (e.z < 0 ? 1.5 : 0));
     g.add(sign);
   }
 }
@@ -855,22 +799,22 @@ async function onStarted(msg) {
 
   // 先載入這一局需要的模型（角色、商人、地圖物件）
   toast('載入模型中…', 'info');
-  const theme = gameMap.theme;
   const appIds = new Set([...msg.players.map(p => p.app), ...msg.npcs.map(n => n.app)]);
   const urls = new Set([charUrl('weapon-shooter')]);
   for (const id of appIds) urls.add(charUrl(charModelName(SH.appearanceOf(id))));
-  for (const name of MAP_USAGE[theme] || []) urls.add(mapUrl(name));
+  const modelNames = [...new Set(gameMap.boxes.filter(b => b.kind !== 'gate' && b.model).map(b => b.model))];
+  for (const name of modelNames) urls.add(mapUrl(name));
   await Promise.all([...urls].map(u => loadGLTF(u).catch(err => {
     console.warn('模型載入失敗', u, err);
     toast('部分模型載入失敗，使用簡易模型', 'warn');
   })));
   if (endOpen || !self) return;
-  buildMapTemplates(theme);
+  buildMapTemplates(modelNames);
 
   // 建立場景
   scene = new THREE.Scene();
   scene.background = new THREE.Color(gameMap.sky);
-  scene.fog = new THREE.Fog(gameMap.fog, 34, 80);
+  scene.fog = new THREE.Fog(gameMap.fog, 28, 68);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x4a5a6a, 1.15));
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
   sun.position.set(24, 44, 16);

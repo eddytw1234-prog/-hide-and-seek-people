@@ -50,7 +50,7 @@ await sleep(600);
 const lobbyVisible = await page.$eval('#lobby', el => !el.classList.contains('hidden'));
 ok(lobbyVisible, '進入大廳');
 const lobbyTitle = await page.$eval('#lobbyTitle', el => el.textContent);
-ok(lobbyTitle.includes('戶外攤販'), `大廳標題：${lobbyTitle}`);
+ok(lobbyTitle.includes('小鎮市集'), `大廳標題：${lobbyTitle}`);
 await page.screenshot({ path: `${SHOTS}/03-lobby.png` });
 
 // 開始對局（單人測試）

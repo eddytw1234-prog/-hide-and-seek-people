@@ -1,5 +1,6 @@
 // 原型伺服器煙霧測試：node tools/smoke.mjs（需先以 PORT=3999 node server.js 啟動）
 import WebSocket from 'ws';
+import * as SH from '../public/shared.js';
 
 const URL = process.env.SMOKE_URL || 'ws://localhost:3999';
 let failed = 0;
@@ -72,7 +73,7 @@ A.send({ t: 'join', weight: 100 });
 await A.wait('room');
 B.send({ t: 'join', weight: 100 });
 const rA = await roomA;
-ok(rA.room.players.length === 2 && rA.room.name === '戶外攤販', `兩人進入房間 ${rA.room.name}`);
+ok(rA.room.players.length === 2 && rA.room.name === '小鎮市集', `兩人進入房間 ${rA.room.name}`);
 
 // --- 開始對局 ---
 const startA = A.wait('started'), startB = B.wait('started');
@@ -134,16 +135,38 @@ function findOpenShot(tx, tz) {
   }
 }
 // 直接把 Bob 放在 NPC 附近並朝 NPC 開槍；找最近且在空曠處的複製 NPC
+function clearLine(map, x1, z1, x2, z2) {
+  for (const b of map.boxes) {
+    if (!b.solid) continue;
+    const minX = b.x - b.w / 2, maxX = b.x + b.w / 2, minZ = b.z - b.d / 2, maxZ = b.z + b.d / 2;
+    let t0 = 0, t1 = 1, ok = true;
+    for (const [p, d, lo, hi] of [[x1, x2 - x1, minX, maxX], [z1, z2 - z1, minZ, maxZ]]) {
+      if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) { ok = false; break; } continue; }
+      let a = (lo - p) / d, c = (hi - p) / d;
+      if (a > c) { const tmp = a; a = c; c = tmp; }
+      if (a > t0) t0 = a;
+      if (c < t1) t1 = c;
+      if (t0 > t1) { ok = false; break; }
+    }
+    if (ok) return false;
+  }
+  return true;
+}
 let targetNpc = null, standPos = null;
 for (const n of copies) {
-  for (const [ox, oz] of [[5, 0], [-5, 0], [0, 5], [0, -5]]) {
-    const sx = n.x + ox, sz = n.z + oz;
-    if (!(await import('../public/shared.js')).collide(sx, sz, 0.6, { size: 120, boxes: [] })) {
+  for (const dist of [4, 5, 3, 6]) {
+    for (let ai = 0; ai < 16 && !targetNpc; ai++) {
+      const a = ai * Math.PI / 8;
+      const sx = n.x + Math.cos(a) * dist, sz = n.z + Math.sin(a) * dist;
+      if (SH.collide(sx, sz, 0.6, g.map)) continue;
+      if (!clearLine(g.map, sx, sz, n.x, n.z)) continue;
       targetNpc = n; standPos = { x: sx, z: sz }; break;
     }
+    if (targetNpc) break;
   }
   if (targetNpc) break;
 }
+if (!targetNpc) { console.log('FAIL 找不到可射擊 NPC 的站位'); failed++; }
 B.send({ t: 'move', x: standPos.x, z: standPos.z, ry: 0 });
 await sleep(250);
 // 射擊方向：從 (stand.x,1.5,stand.z) 到 NPC 的位置；NPC 會走動，用最新 tick 的位置
