@@ -80,3 +80,36 @@ input[type=text]:focus, select:focus { outline: 2px solid #3b82f6; }
 .result-table th, .result-table td { padding: 9px 10px; border-bottom: 1px solid #2a3547; text-align: left; }
 .result-table tr.me { background: rgba(59, 130, 246, .18); }
 .small-note { font-size: 12px; color: #8b9bb4; margin-top: 10px; line-height: 1.5; }
+
+/* ============================================================
+   介面素材（Kenney Fantasy UI Borders）
+   ============================================================ */
+.panel {
+  background: #1c2433;
+  background-clip: padding-box;
+  border: 14px solid transparent;
+  border-image: url('/assets/ui/panel.png') 12 stretch;
+  border-radius: 0;
+  padding: 18px 22px;
+}
+.map-card, #hud .box, .toast {
+  background-clip: padding-box;
+  border: 10px solid transparent;
+  border-image: url('/assets/ui/card.png') 12 stretch;
+  border-radius: 0;
+}
+button {
+  background-clip: padding-box;
+  border: 7px solid transparent;
+  border-image: url('/assets/ui/button.png') 14 stretch;
+  border-radius: 0;
+  padding: 4px 10px;
+}
+button.ghost { border: 7px solid transparent; border-image: url('/assets/ui/button.png') 14 stretch; }
+input[type=text], select { border-radius: 0; }
+#hud .killfeed { top: 58px; }
+h3::after {
+  content: ''; display: block; height: 8px; margin-top: 4px;
+  background: url('/assets/ui/divider.png') center / contain no-repeat; opacity: .75;
+}
+#muteBtn { position: fixed; top: 14px; right: 14px; z-index: 65; }

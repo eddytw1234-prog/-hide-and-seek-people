@@ -39,6 +39,77 @@ let clockLast = performance.now();
 const savedName = localStorage.getItem('hns_name') || '';
 
 // ============================================================
+// 音效與背景音樂
+// ============================================================
+const SFX_FILES = {
+  shoot: '/assets/audio/sfx/shoot.wav',
+  hit: '/assets/audio/sfx/hit.wav',
+  kill: '/assets/audio/sfx/kill.wav',
+  death: '/assets/audio/sfx/death.wav',
+  coin: '/assets/audio/sfx/coin.wav',
+  ui: '/assets/audio/sfx/ui.wav',
+  open: '/assets/audio/sfx/open.wav',
+  draw: '/assets/audio/sfx/draw.wav',
+  countdown: '/assets/audio/sfx/countdown.wav',
+  flee: '/assets/audio/sfx/flee.wav',
+  invis: '/assets/audio/sfx/invis.wav',
+  armor: '/assets/audio/sfx/armor.ogg',
+  footstep_grass: [0, 1, 2, 3, 4].map(i => `/assets/audio/sfx/footstep_grass_${i}.ogg`),
+  footstep_concrete: [0, 1, 2, 3, 4].map(i => `/assets/audio/sfx/footstep_concrete_${i}.ogg`),
+};
+const BGM_TRACKS = [
+  '/assets/audio/music/thin-ocarina.mp3',
+  '/assets/audio/music/full-ensemble.mp3',
+  '/assets/audio/music/deep-drums.mp3',
+];
+let audioMuted = localStorage.getItem('hns_mute') === '1';
+let bgm = null, bgmIndex = 0;
+function playSfx(name, vol = 0.7) {
+  if (audioMuted) return;
+  const file = SFX_FILES[name];
+  if (!file) return;
+  const url = Array.isArray(file) ? file[Math.floor(Math.random() * file.length)] : file;
+  try {
+    const a = new Audio(url);
+    a.volume = vol;
+    a.play().catch(() => {});
+  } catch { /* 忽略音效錯誤 */ }
+}
+function startBgm() {
+  if (audioMuted || bgm) return;
+  const a = new Audio(BGM_TRACKS[bgmIndex]);
+  a.volume = 0.3;
+  a.addEventListener('ended', () => {
+    bgm = null;
+    bgmIndex = (bgmIndex + 1) % BGM_TRACKS.length;
+    startBgm();
+  });
+  bgm = a;
+  a.play().catch(() => { bgm = null; });
+}
+function updateMuteBtn() {
+  const b = document.getElementById('muteBtn');
+  if (b) b.textContent = audioMuted ? '🔇 音效關' : '🔊 音效開';
+}
+function setMuted(m) {
+  audioMuted = !!m;
+  localStorage.setItem('hns_mute', audioMuted ? '1' : '0');
+  if (audioMuted && bgm) { bgm.pause(); bgm = null; }
+  else if (!audioMuted) startBgm();
+  updateMuteBtn();
+}
+document.getElementById('muteBtn')?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setMuted(!audioMuted);
+});
+document.addEventListener('pointerdown', () => startBgm());
+document.addEventListener('keydown', () => startBgm());
+document.addEventListener('click', (e) => {
+  if (e.target.closest && e.target.closest('button') && e.target.id !== 'muteBtn') playSfx('ui', 0.5);
+});
+updateMuteBtn();
+
+// ============================================================
 // WebSocket
 // ============================================================
 function send(obj) {
@@ -87,7 +158,10 @@ function doHello() {
   send({ t: 'hello', name });
 }
 
+let metaLoaded = false;
 function onMeta(msg) {
+  if (metaLoaded && msg.coins > meta.coins) playSfx('coin', 0.5);
+  metaLoaded = true;
   meta = { coins: msg.coins, owned: msg.owned, defaultApp: msg.defaultApp };
   $('menuCoins').textContent = meta.coins;
   $('lobbyCoins').textContent = meta.coins;
@@ -191,6 +265,7 @@ $('drawBtn').addEventListener('click', () => {
 $('defaultAppSelect').addEventListener('change', (e) => send({ t: 'setDefault', id: e.target.value }));
 
 function onDrawResult(msg) {
+  playSfx('draw', 0.8);
   const p = msg.prize;
   $('drawResult').innerHTML = `
     <div class="tier tier-${msg.tier}">${msg.tier}</div>
@@ -263,6 +338,7 @@ $('leaveRoomBtn').addEventListener('click', () => {
 // 彈窗
 // ============================================================
 function openDialog(msg) {
+  playSfx('open', 0.5);
   $('dialogTitle').textContent = msg.title || '任務 NPC';
   $('dialogText').textContent = msg.text || '';
   closeAllModalsExcept($('dialogModal'));
@@ -272,6 +348,7 @@ function openDialog(msg) {
 $('closeDialogBtn').addEventListener('click', closeModals);
 
 function onShop(msg) {
+  playSfx('open', 0.5);
   shopNpcId = msg.npcId;
   $('shopCoins').textContent = msg.coins;
   closeAllModalsExcept($('shopModal'));
@@ -297,6 +374,7 @@ function renderShop() {
 $('closeShopBtn').addEventListener('click', closeModals);
 
 function showClue(app) {
+  playSfx('open', 0.5);
   drawAppearanceCard($('clueFront'), app, false);
   drawAppearanceCard($('clueBack'), app, true);
   closeAllModalsExcept($('clueModal'));
@@ -441,19 +519,19 @@ function loadGLTF(url) {
 }
 
 const CHAR_SCALE = 2.45;
+// 常見外貌只用一般角色（13 個，循環使用）；時裝用特殊角色（8 個不同剪影）
 const COMMON_CHARS = [
   'character-male-a', 'character-male-b', 'character-male-c', 'character-male-d', 'character-male-e', 'character-male-f', 'character-male-g',
   'character-female-a', 'character-female-b', 'character-female-c', 'character-female-d', 'character-female-e', 'character-female-f',
-  'character-alien', 'character-knight', 'character-raider', 'character-robot', 'character-soldier', 'character-worker', 'character-zombie',
 ];
 const OUTFIT_CHARS = {
   o1: 'character-raider', o2: 'character-knight', o3: 'character-robot', o4: 'character-female-c',
-  o5: 'character-male-f', o6: 'character-knight', o7: 'character-male-d', o8: 'character-worker',
+  o5: 'character-alien', o6: 'character-soldier', o7: 'character-zombie', o8: 'character-worker',
 };
 function charModelName(app) {
   if (app.type === 'outfit') return OUTFIT_CHARS[app.id] || 'character-knight';
   const idx = SH.COMMON_APPEARANCES.indexOf(app);
-  return COMMON_CHARS[idx >= 0 ? idx : 0];
+  return COMMON_CHARS[(idx >= 0 ? idx : 0) % COMMON_CHARS.length];
 }
 const charUrl = (name) => `/assets/characters/${name}.glb`;
 const MAP_PATHS = {
@@ -688,70 +766,6 @@ function buildMapInto(mapData) {
 // ============================================================
 // 角色模型（Kenney Mini Characters：骨架 + 32 段動畫）
 // ============================================================
-function addCharAttachments(root, app) {
-  const newMat = (c, opts = {}) => new THREE.MeshLambertMaterial({ color: c, ...opts });
-  const box = (w, h, d, c, opts) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), newMat(c, opts));
-  const sph = (r, c) => new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), newMat(c));
-  const cyl = (rt, rb, h, c, seg = 14) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), newMat(c));
-  const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); root.add(mesh); return mesh; };
-
-  // 配件（角色原始尺寸：頭中心約 y=0.52、半徑 0.24）
-  if (app.acc === 1) { // 帽子
-    add(cyl(0.26, 0.26, 0.15, '#c0392b', 16), 0, 0.72, 0);
-    add(box(0.34, 0.04, 0.22, '#c0392b'), 0, 0.67, 0.22);
-  } else if (app.acc === 2) { // 眼鏡（Kenney 配件模型）
-    const aid = getGltf(charUrl('aid-glasses'));
-    if (aid) {
-      const gl = aid.scene.clone(true);
-      gl.position.set(0, 0.49, 0.12);
-      root.add(gl);
-    } else {
-      add(box(0.42, 0.055, 0.06, '#111111'), 0, 0.54, 0.22);
-    }
-  } else if (app.acc === 3) { // 毛帽
-    add(sph(0.26, '#2980b9'), 0, 0.7, 0).scale.set(1, 0.82, 1);
-    add(sph(0.075, '#ecf0f1'), 0, 0.87, 0);
-  } else if (app.acc === 4) { // 髮帶
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 8, 20), newMat('#e84393'));
-    band.rotation.x = Math.PI / 2; add(band, 0, 0.62, 0);
-  }
-
-  // 時裝附加
-  const ex = app.extra;
-  if (ex === 'cape') {
-    add(box(0.46, 0.66, 0.04, '#d63031'), 0, 0.3, -0.17);
-    add(box(0.36, 0.07, 0.05, '#ffd700'), 0, 0.64, -0.18);
-  } else if (ex === 'halo') {
-    const hmat = new THREE.MeshLambertMaterial({ color: '#ffe066', emissive: '#ffc400', emissiveIntensity: 1 });
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 10, 24), hmat);
-    halo.rotation.x = Math.PI / 2; add(halo, 0, 0.9, 0);
-  } else if (ex === 'wings') {
-    const wmat = new THREE.MeshLambertMaterial({ color: '#ffe0ef', side: THREE.DoubleSide });
-    const wl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.04), wmat);
-    wl.position.set(-0.36, 0.42, -0.16); wl.rotation.z = 0.55; root.add(wl);
-    const wr = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.04), wmat);
-    wr.position.set(0.36, 0.42, -0.16); wr.rotation.z = -0.55; root.add(wr);
-  } else if (ex === 'bighat') {
-    add(cyl(0.26, 0.26, 0.28, '#2d3436', 16), 0, 0.84, 0);
-    add(cyl(0.4, 0.4, 0.04, '#2d3436', 20), 0, 0.7, 0);
-    add(cyl(0.265, 0.265, 0.08, '#e17055', 16), 0, 0.74, 0);
-  } else if (ex === 'crown') {
-    add(cyl(0.17, 0.18, 0.13, '#ffd700', 8), 0, 0.76, 0);
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      add(new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), newMat('#ffd700')), Math.cos(a) * 0.15, 0.88, Math.sin(a) * 0.15);
-    }
-  } else if (ex === 'scarf') {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 10, 18), newMat('#e74c3c'));
-    ring.rotation.x = Math.PI / 2; add(ring, 0, 0.39, 0);
-    add(box(0.13, 0.44, 0.055, '#e74c3c'), 0.1, 0.17, 0.15);
-  } else if (ex === 'backpack') {
-    add(box(0.3, 0.38, 0.16, '#8b5a2b'), 0, 0.36, -0.22);
-    add(box(0.2, 0.14, 0.05, '#6d4c41'), 0, 0.3, -0.31);
-    add(box(0.24, 0.12, 0.13, '#a1887f'), 0, 0.58, -0.22);
-  }
-}
-
 function buildFallbackCharacter(app) {
   const g = new THREE.Group();
   const m = (c) => new THREE.MeshLambertMaterial({ color: c });
@@ -775,7 +789,6 @@ function buildCharacter(app) {
         o.material = Array.isArray(o.material) ? o.material.map(mat => cloneMat(mat)) : cloneMat(o.material);
       }
     });
-    addCharAttachments(model, app);
     model.scale.setScalar(CHAR_SCALE);
     g.add(model);
     mixer = new THREE.AnimationMixer(model);
@@ -827,12 +840,13 @@ async function onStarted(msg) {
   local.x = self.x; local.z = self.z;
   local.yaw = self.ry + Math.PI;
   local.pitch = 0;
+  prevHudCoins = self.coins || 0; prevInvisMs = 0; prevGameTime = 0; footAccum = 0;
 
   // 先載入這一局需要的模型（角色、商人、地圖物件）
   toast('載入模型中…', 'info');
   const theme = gameMap.theme;
   const appIds = new Set([...msg.players.map(p => p.app), ...msg.npcs.map(n => n.app)]);
-  const urls = new Set([charUrl('weapon-shooter'), charUrl('aid-glasses')]);
+  const urls = new Set([charUrl('weapon-shooter')]);
   for (const id of appIds) urls.add(charUrl(charModelName(SH.appearanceOf(id))));
   for (const name of MAP_USAGE[theme] || []) urls.add(mapUrl(name));
   await Promise.all([...urls].map(u => loadGLTF(u).catch(err => {
@@ -942,6 +956,7 @@ function removeChar(key) {
 // ============================================================
 let lastTickTime = 0;
 let alivePlayerCount = 0;
+let prevHudCoins = 0, prevInvisMs = 0, prevGameTime = 0, footAccum = 0;
 
 function onTick(msg) {
   if (!inGame) return;
@@ -983,6 +998,7 @@ function onShot(msg) {
 }
 
 function onHitFeedback(msg) {
+  playSfx(msg.kill ? 'kill' : 'hit', 0.8);
   const ch = $('crosshair');
   ch.classList.add('hit');
   setTimeout(() => ch.classList.remove('hit'), msg.kill ? 300 : 150);
@@ -999,6 +1015,7 @@ function onKill(msg) {
   while (feed.children.length > 5) feed.lastChild.remove();
   setTimeout(() => d.remove(), 7000);
   if (msg.victimId === myId) {
+    playSfx('death', 0.8);
     document.exitPointerLock?.();
     toast('你被擊殺了 — 現在是旁觀模式', 'warn');
   }
@@ -1014,6 +1031,12 @@ function updateHudDynamic(msg) {
   $('hudAmmo').textContent = s.ammo;
   $('hudCoins').textContent = s.coins;
   $('hudAlive').textContent = alivePlayerCount;
+  if (s.coins > prevHudCoins) playSfx('coin', 0.45);
+  prevHudCoins = s.coins;
+  if (s.invisMs > 0 && prevInvisMs <= 0) playSfx('invis', 0.6);
+  prevInvisMs = s.invisMs;
+  if (msg.time >= 360 && prevGameTime < 360) playSfx('countdown', 0.6);
+  prevGameTime = msg.time;
   const t = Math.max(0, Math.floor(msg.time));
   const mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
   $('hudTimer').textContent = `${mm}:${ss}`;
@@ -1126,6 +1149,7 @@ function tryShoot() {
   if (self.invisMs > 0) { toast('隱形中不能開槍', 'warn'); return; }
   if (self.ammo <= 0) { toast('沒有子彈了', 'warn'); return; }
   lastShotAt = now;
+  playSfx('shoot', 0.6);
   camera.updateMatrixWorld();
   const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
   send({ t: 'shoot', dx: dir.x, dy: dir.y, dz: dir.z });
@@ -1172,7 +1196,7 @@ function frame(now) {
     if (keys['KeyA'] || keys['ArrowLeft']) mr -= 1;
   }
   const running = (keys['ShiftLeft'] || keys['ShiftRight']);
-  let speed = alive ? (running ? 7.6 : 4.4) : 6.0;
+  const speed = alive ? (running ? 7.6 : 4.4) : 6.0;
   const fwdX = -Math.sin(local.yaw), fwdZ = -Math.cos(local.yaw);
   const rightX = Math.cos(local.yaw), rightZ = -Math.sin(local.yaw);
   let mvx = fwdX * mf + rightX * mr, mvz = fwdZ * mf + rightZ * mr;
@@ -1193,6 +1217,16 @@ function frame(now) {
   if (now - lastMoveSent > 70 && (Math.abs(local.x - lastSentX) > 0.01 || Math.abs(local.z - lastSentZ) > 0.01 || Math.abs(selfYawForFacing - lastSentRy) > 0.05)) {
     send({ t: 'move', x: local.x, z: local.z, ry: selfYawForFacing });
     lastMoveSent = now; lastSentX = local.x; lastSentZ = local.z; lastSentRy = selfYawForFacing;
+  }
+  // 腳步聲
+  if (localSpeed > 0 && alive) {
+    footAccum += localSpeed * dt;
+    if (footAccum > (running ? 2.6 : 2.0)) {
+      footAccum = 0;
+      playSfx(gameMap && gameMap.theme === 'expo' ? 'footstep_concrete' : 'footstep_grass', 0.35);
+    }
+  } else {
+    footAccum = 0;
   }
 
   // --- 相機 ---
@@ -1263,6 +1297,10 @@ function frame(now) {
     c.curSpeed += (moved - c.curSpeed) * Math.min(1, dt * 10);
     c.lastX = c.x; c.lastZ = c.z;
     updateCharAnimation(g, c.curSpeed, c.kind === 'npc' ? true : c.alive, now, dt, c);
+    if (c.kind === 'npc') {
+      if (c.flee && !c.fleePrev && dist < 14) playSfx('flee', 0.55);
+      c.fleePrev = c.flee;
+    }
     // 頭頂圖示
     const q = g.userData.qSprite, bang = g.userData.bangSprite;
     if (c.kind === 'npc') {
