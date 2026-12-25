@@ -241,6 +241,18 @@ function handleMessage(conn, msg) {
       handleBuy(room, conn, me, String(msg.itemId), Number(msg.npcId));
       return;
     }
+    case 'taunt': {
+      if (!room || room.state !== 'playing' || !me || me.left) return;
+      if (me.role !== 'hider' || !me.alive) return;
+      const now = Date.now();
+      if (now < (me.tauntCooldownUntil || 0)) return notice(conn, '嘲諷冷卻中', 'warn');
+      me.tauntCooldownUntil = now + 10000;
+      me.noteUntil = now + 2000;
+      const reduce = 1 + Math.floor(Math.random() * 8);
+      room.startedAt -= reduce * 1000; // 減少剩餘時間
+      broadcast(room, { t: 'taunt', by: me.id, name: me.name, reduce });
+      return;
+    }
   }
 }
 
@@ -293,8 +305,7 @@ function startGame(room, starterConn) {
   room.startCount = n;
   room.waveTriggered = new Set();
   room.waveCount = 0;
-  room.nextAmmoAt = 380; // 6 分鐘 (360s) 後第一次補充在 390s? 用 tick 檢查
-  room.ammoNext = 360 + 30;
+  room.durationSec = Math.max(3, n) * 60;
   room.npcs = [];
   room.nextNpcId = 1;
   room.map = SH.buildMap(room.weight);
@@ -303,7 +314,10 @@ function startGame(room, starterConn) {
   // 扣入場費
   for (const p of room.players.values()) {
     p.left = false; p.out = false; p.alive = true;
-    p.ammo = n === 1 ? 20 : Math.floor(n / 2) + 1; // 單人測試局固定 20 發
+    p.role = 'hider';
+    p.convertedKiller = false;
+    p.tauntCooldownUntil = 0; p.noteUntil = 0; p.gunCooldownUntil = 0;
+    p.ammo = 0; // 殺手才有子彈（無限）
     p.coins = 0; p.armor = 0; p.invisUntil = 0; p.kills = 0; p.deadAt = null;
     p.completed = 0; p.quests = {}; p.lastShot = 0;
     const m = getMeta(p.metaKey);
@@ -323,6 +337,13 @@ function startGame(room, starterConn) {
     if (p.choice === 'random' || !SH.APPEARANCES[p.choice]) {
       p.appearanceId = SH.COMMON_APPEARANCES[Math.floor(Math.random() * SH.COMMON_APPEARANCES.length)].id;
     } else p.appearanceId = p.choice;
+  }
+  // 隨機一位玩家為初始殺手
+  const playerArr = [...room.players.values()];
+  if (playerArr.length > 0) {
+    const killer = playerArr[playerArr.length - 1];
+    killer.role = 'killer';
+    killer.ammo = 9999;
   }
 
   const randomCommon = () => SH.COMMON_APPEARANCES[Math.floor(Math.random() * SH.COMMON_APPEARANCES.length)].id;
@@ -440,7 +461,7 @@ function startGame(room, starterConn) {
     const conn = clients.get(p.connId);
     if (!conn) continue;
     send(conn, {
-      t: 'started', yourId: p.id, map, time: 0, waveStart: 360, waveInterval: 60,
+      t: 'started', yourId: p.id, map, time: 0, duration: room.durationSec, waveStart: 360, waveInterval: 60,
       npcs: room.npcs.map(npcPub),
       players: [...room.players.values()].map(pubPlayer),
       self: selfState(room, p),
@@ -449,7 +470,8 @@ function startGame(room, starterConn) {
 }
 
 function pubPlayer(p) {
-  return { id: p.id, name: p.name, x: p.x, z: p.z, ry: p.ry, app: p.appearanceId, alive: p.alive, out: p.out, inv: p.invisUntil > Date.now() };
+  const now = Date.now();
+  return { id: p.id, name: p.name, x: p.x, z: p.z, ry: p.ry, app: p.appearanceId, alive: p.alive, out: p.out, inv: p.invisUntil > now, role: p.role, note: p.noteUntil > now };
 }
 function npcPub(n) {
   return {
@@ -479,17 +501,17 @@ function selfState(room, p) {
     id: p.id, x: p.x, z: p.z, ry: p.ry, app: p.appearanceId, alive: p.alive,
     ammo: p.ammo, coins: p.coins, armor: p.armor, invisMs: Math.max(0, p.invisUntil - now),
     completed: p.completed, quests, kills: p.kills, spectator: !p.alive,
+    role: p.role, noteUntil: p.noteUntil, tauntCooldownMs: Math.max(0, p.tauntCooldownUntil - now), gunCooldownMs: Math.max(0, p.gunCooldownUntil - now),
   };
 }
 
 // ---------- 處理射擊 ----------
 function handleShoot(room, p, msg) {
   const now = Date.now();
-  if (now < p.invisUntil) return; // 隱形期間不能開槍
-  if (p.ammo <= 0) return notice(clients.get(p.connId), '沒有子彈了');
+  if (p.role !== 'killer') return; // 只有殺手可開槍
+  if (now < p.gunCooldownUntil) return notice(clients.get(p.connId), `槍冷卻中（${Math.ceil((p.gunCooldownUntil - now) / 1000)} 秒）`, 'warn');
   if (now - p.lastShot < 250) return;
   p.lastShot = now;
-  p.ammo--;
 
   let dx = Number(msg.dx) || 0, dy = Number(msg.dy) || 0, dz = Number(msg.dz) || 0;
   const len = Math.hypot(dx, dy, dz) || 1;
@@ -503,7 +525,7 @@ function handleShoot(room, p, msg) {
   let hitEnt = null;
 
   for (const other of room.players.values()) {
-    if (other.id === p.id || !other.alive || other.out || other.left) continue;
+    if (other.id === p.id || !other.alive || other.left || other.role !== 'hider') continue;
     const t = rayEntity(o, d, other.x, other.z, 0.55, 0.2, 1.9, bestT);
     if (t < bestT) { bestT = t; hitType = 'player'; hitEnt = other; }
   }
@@ -517,15 +539,16 @@ function handleShoot(room, p, msg) {
   broadcast(room, { t: 'shot', by: p.id, from: [o.x, o.y, o.z], to });
 
   if (hitType === 'npc') {
-    // 被擊中的 NPC 死亡（任務 NPC 與商人 NPC 亦同）
+    // 射錯人：槍冷卻 10 秒，NPC 從門口復活
+    p.gunCooldownUntil = now + 10000;
+    notice(clients.get(p.connId), '打到 NPC！槍冷卻 10 秒', 'error');
     const dead = hitEnt;
-    room.npcs = room.npcs.filter(n => n !== dead);
-    for (const pl of room.players.values()) {
-      if (pl.quests) delete pl.quests[dead.id];
-    }
-    // 附近 NPC 驚嚇跑開 2 秒，頭上不出現「!」
+    const spawn = room.map.exits[Math.floor(Math.random() * room.map.exits.length)] || SH.randomOpenPoint(room.map, Math.random, 8);
+    dead.x = spawn.x; dead.z = spawn.z; dead.goal = SH.randomOpenPoint(room.map, Math.random, 6); dead.goalDeadline = 0;
+    dead.fleeUntil = 0; dead.mode = 'wander';
+    // 附近 NPC 驚嚇跑開 2 秒
     for (const npc of room.npcs) {
-      if (npc.kind === 'merchant' || npc.leaving) continue;
+      if (npc === dead || npc.kind === 'merchant' || npc.leaving) continue;
       if (Math.hypot(npc.x - dead.x, npc.z - dead.z) < 8) {
         npc.fleeUntil = now + 2000;
         npc.fleeDir = null;
@@ -534,16 +557,19 @@ function handleShoot(room, p, msg) {
     }
   } else if (hitType === 'player') {
     const victim = hitEnt;
-    if (victim.armor > 0) {
-      victim.armor--;
-      send(clients.get(p.connId), { t: 'hitFeedback', armor: true });
-      notice(clients.get(victim.connId), '防彈衣擋下 1 發子彈', 'warn');
-    } else {
-      victim.alive = false; victim.deadAt = now; victim.coins = 0; victim.armor = 0; victim.ammo = 0; victim.quests = {};
-      p.kills++;
-      send(clients.get(p.connId), { t: 'hitFeedback', kill: true });
-      broadcast(room, { t: 'kill', killerId: p.id, killerName: p.name, victimId: victim.id, victimName: victim.name });
+    victim.alive = true; victim.deadAt = null; victim.role = 'killer'; victim.convertedKiller = true;
+    victim.ammo = 9999; victim.coins = 0; victim.armor = 0; victim.quests = {};
+    p.kills++;
+    if (p.convertedKiller) {
+      const m = getMeta(p.metaKey);
+      m.coins += 25;
+      saveMeta();
+      const c = clients.get(p.connId);
+      if (c) sendMeta(c);
     }
+    send(clients.get(p.connId), { t: 'hitFeedback', kill: true });
+    broadcast(room, { t: 'kill', killerId: p.id, killerName: p.name, victimId: victim.id, victimName: victim.name });
+    notice(clients.get(victim.connId), '你被擊殺，變成殺手！去找出剩下的躲藏者。', 'warn');
   }
 }
 
@@ -864,11 +890,10 @@ setInterval(() => {
     }
 
     // --- 勝利判定 ---
-    const alivePlayers = [...room.players.values()].filter(p => p.alive && !p.left);
-    if (room.startCount >= 2 && alivePlayers.length <= 1) {
-      endGame(room, 'win');
-      continue;
-    }
+    const hidersAlive = [...room.players.values()].filter(p => p.role === 'hider' && p.alive && !p.left);
+    const killers = [...room.players.values()].filter(p => p.role === 'killer' && !p.left);
+    if (hidersAlive.length === 0) { endGame(room, 'killers'); continue; }
+    if (elapsed >= room.durationSec) { endGame(room, hidersAlive.length > 0 ? 'hiders' : 'killers'); continue; }
 
     // --- 廣播狀態 ---
     const players = [];
@@ -887,20 +912,25 @@ setInterval(() => {
 function endGame(room, reason) {
   const now = Date.now();
   const ranked = [...room.players.values()].filter(p => !p.left).sort((a, b) => {
-    if (a.alive !== b.alive) return a.alive ? -1 : 1;
-    return (b.deadAt || now) - (a.deadAt || now);
+    if (a.role !== b.role) return a.role === 'hider' ? -1 : 1;
+    return (b.kills || 0) - (a.kills || 0);
   });
   const results = [];
-  ranked.forEach((p, i) => {
-    const rank = i + 1;
-    const reward = rank === 1 ? room.weight * 3 : rank === 2 ? room.weight * 2 : rank === 3 ? room.weight * 1 : 0;
+  const hidersWin = reason === 'hiders';
+  const killersWin = reason === 'killers';
+  for (const p of ranked) {
+    let reward = 0;
+    if (hidersWin && p.role === 'hider' && p.alive) reward += 200;
+    if (killersWin && p.role === 'killer') reward += 200;
     if (reward > 0) {
       const m = getMeta(p.metaKey);
       m.coins += reward;
       saveMeta();
+      const conn = clients.get(p.connId);
+      if (conn) sendMeta(conn);
     }
-    results.push({ id: p.id, name: p.name, rank, reward, kills: p.kills, alive: p.alive });
-  });
+    results.push({ id: p.id, name: p.name, role: p.role, reward, kills: p.kills, alive: p.alive });
+  }
 
   broadcast(room, { t: 'gameEnd', weight: room.weight, reason, results });
 
@@ -911,7 +941,7 @@ function endGame(room, reason) {
   room.elapsed = 0;
   for (const p of [...room.players.values()]) {
     if (p.left) { room.players.delete(p.id); continue; }
-    p.alive = false; p.out = false; p.ammo = 0; p.coins = 0; p.armor = 0; p.quests = {}; p.completed = 0; p.kills = 0;
+    p.alive = false; p.out = false; p.ammo = 0; p.coins = 0; p.armor = 0; p.quests = {}; p.completed = 0; p.kills = 0; p.role = 'hider'; p.convertedKiller = false;
     const conn = clients.get(p.connId);
     if (conn) sendMeta(conn);
   }

@@ -15,6 +15,7 @@ let roomInfo = null;        // 最近一次房間資訊
 let inGame = false;
 let self = null;            // 伺服器給自己的狀態
 let gameMap = null;         // 目前地圖資料
+let gameDurationSec = 180;
 let mapsBuilt = false;
 let shopNpcId = null;
 
@@ -147,6 +148,7 @@ function handle(msg) {
     case 'shot': onShot(msg); break;
     case 'hitFeedback': onHitFeedback(msg); break;
     case 'kill': onKill(msg); break;
+    case 'taunt': toast(`${msg.name} 使用嘲諷，時間 -${msg.reduce} 秒`); break;
     case 'dialog': openDialog(msg); break;
     case 'shop': onShop(msg); break;
     case 'clue': showClue(msg.app); break;
@@ -544,14 +546,14 @@ function onGameEnd(msg) {
   $('hud').classList.add('hidden');
   closeModals();
   const weight = msg.weight;
-  $('endSub').textContent = `地圖權重 ${weight} ・ 第 1 名 ${weight * 3} ・ 第 2 名 ${weight * 2} ・ 第 3 名 ${weight}（入場費已於開局時扣除）`;
+  $('endSub').textContent = `結果：${msg.reason === 'hiders' ? '躲藏者勝利（時間到仍有存活）' : '殺手勝利（全部躲藏者被抓）'}`;
   const tbody = $('endTable');
   tbody.innerHTML = '';
-  const rankNames = ['', '第 1 名 🏆', '第 2 名', '第 3 名'];
   for (const r of msg.results) {
     const tr = document.createElement('tr');
     if (r.id === myId) tr.className = 'me';
-    tr.innerHTML = `<td>${rankNames[r.rank] || '第 ' + r.rank + ' 名'}</td><td>${escapeHtml(r.name)}${r.id === myId ? '（你）' : ''}</td><td>${r.kills}</td><td class="coin">+${r.reward}</td>`;
+    const role = r.role === 'killer' ? '殺手' : '躲藏者';
+    tr.innerHTML = `<td>${role}</td><td>${escapeHtml(r.name)}${r.id === myId ? '（你）' : ''}</td><td>${r.kills}</td><td class="coin">+${r.reward}</td>`;
     tbody.appendChild(tr);
   }
   if (msg.results.length === 0) tbody.innerHTML = '<tr><td colspan="4">沒有結算資料</td></tr>';
@@ -872,13 +874,17 @@ function buildCharacter(app) {
   qSprite.position.set(0, 2.4, 0);
   qSprite.visible = false;
   g.add(qSprite);
-  const bangSprite = makeTextSprite('!', '#000', '#ff5252', 128);
+    const bangSprite = makeTextSprite('!', '#000', '#ff5252', 128);
   bangSprite.scale.set(0.85, 0.85, 1);
   bangSprite.position.set(0, 2.4, 0);
   bangSprite.visible = false;
   g.add(bangSprite);
-
-  g.userData = { limbs: null, mixer, actions, qSprite, bangSprite, appId: app.id, model, animName: '' };
+  const noteSprite = makeTextSprite('♪', '#000', '#ffd54f', 128);
+  noteSprite.scale.set(0.9, 0.9, 1);
+  noteSprite.position.set(0, 2.6, 0);
+  noteSprite.visible = false;
+  g.add(noteSprite);
+  g.userData = { limbs: null, mixer, actions, qSprite, bangSprite, noteSprite, appId: app.id, model, animName: '' };
   return g;
 }
 
@@ -904,6 +910,7 @@ async function onStarted(msg) {
   endOpen = false;
   self = msg.self;
   gameMap = msg.map;
+  gameDurationSec = msg.duration || Math.max(3, msg.players?.length || 3) * 60;
   gameElapsed = 0;
   setBgmPhase(false);
   local.x = self.x; local.z = self.z;
@@ -993,12 +1000,13 @@ function upsertPlayer(p) {
   if (!c) {
     const group = buildCharacter(app);
     charGroup.add(group);
-    c = { key, id: p.id, kind: 'player', group, appId: app.id, x: p.x, z: p.z, tx: p.x, tz: p.z, ry: p.ry, try_: p.ry, alive: p.alive, inv: p.inv, isSelf: p.id === myId, npcKind: null, marker: '', flee: false, curSpeed: 0, lastX: p.x, lastZ: p.z, invisibleOwn: false };
+    c = { key, id: p.id, kind: 'player', group, appId: app.id, x: p.x, z: p.z, tx: p.x, tz: p.z, ry: p.ry, try_: p.ry, alive: p.alive, inv: p.inv, isSelf: p.id === myId, npcKind: null, marker: '', flee: false, curSpeed: 0, lastX: p.x, lastZ: p.z, invisibleOwn: false, role: p.role, noteUntil: 0 };
     chars.set(key, c);
   }
   const prevAlive = c.alive;
-  c.alive = p.alive; c.inv = p.inv;
+  c.alive = p.alive; c.inv = p.inv; c.role = p.role;
   c.tx = p.x; c.tz = p.z; c.try_ = p.ry;
+  if (p.note && !(c.noteUntil > performance.now())) c.noteUntil = performance.now() + 2000;
   if (!c.isSelf && prevAlive && !c.alive && !c.deathStart) {
     c.deathStart = performance.now();
     dyingChars.push({ c, group: c.group, start: performance.now(), fadeDur: 1200, remove: false });
@@ -1131,9 +1139,11 @@ function updateHudStatic() {
 function updateHudDynamic(msg) {
   const s = self;
   if (!s) return;
-  $('hudAmmo').textContent = s.ammo;
+  $('hudAmmo').textContent = s.role === 'killer' ? '∞' : '—';
   $('hudCoins').textContent = s.coins;
   $('hudAlive').textContent = alivePlayerCount;
+  const roleEl = $('hudRole');
+  if (roleEl) roleEl.textContent = s.role === 'killer' ? '殺手' : '躲藏者';
   if (s.coins > prevHudCoins) playSfx('coin', 0.45);
   prevHudCoins = s.coins;
   if (s.invisMs > 0 && prevInvisMs <= 0) playSfx('invis', 0.6);
@@ -1142,18 +1152,20 @@ function updateHudDynamic(msg) {
   prevGameTime = msg.time;
   gameElapsed = msg.time;
   setBgmPhase(msg.time >= 360);
-  const t = Math.max(0, Math.floor(msg.time));
-  const mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
-  $('hudTimer').textContent = `${mm}:${ss}`;
-  if (t < 360) {
-    const left = 360 - t;
-    $('hudSub').textContent = `距離 NPC 開始離場：${String(Math.floor(left / 60)).padStart(2, '0')}:${String(left % 60).padStart(2, '0')}`;
-  } else {
-    $('hudSub').textContent = 'NPC 陸續離場中 ・ 僵局規則：0 發子彈每 30 秒 +1';
-  }
-  $('spectatorBanner').classList.toggle('hidden', s.alive);
-  $('invisBanner').classList.toggle('hidden', !(s.invisMs > 0));
-  if (s.invisMs > 0) $('invisBanner').textContent = `隱形中 ${(s.invisMs / 1000).toFixed(1)} 秒 — 不能開槍`;
+  const remain = Math.max(0, gameDurationSec - msg.time);
+  const rt = Math.floor(remain);
+  const rmm = String(Math.floor(rt / 60)).padStart(2, '0'), rss = String(rt % 60).padStart(2, '0');
+  $('hudTimer').textContent = `${rmm}:${rss}`;
+  $('hudSub').textContent = `躲藏者存活即獲勝 ・ 殺手需找出全部躲藏者`;
+  const tc = s.tauntCooldownMs || 0;
+  const tauntEl = $('hudTaunt');
+  if (tauntEl) tauntEl.textContent = s.role === 'hider' ? (tc > 0 ? `${Math.ceil(tc / 1000)}s` : '就緒 (Q)') : '—';
+  $('spectatorBanner').classList.remove('hidden');
+  $('spectatorBanner').textContent = s.role === 'killer' ? '你是殺手：找出並擊殺躲藏者' : '你是躲藏者：活到時間結束';
+  if (s.gunCooldownMs > 0) {
+    $('invisBanner').textContent = `槍冷卻中 ${Math.ceil(s.gunCooldownMs / 1000)} 秒（射錯 NPC）`;
+    $('invisBanner').classList.remove('hidden');
+  } else $('invisBanner').classList.add('hidden');
   // 結束單人測試按鈕
   const owner = roomInfo && roomInfo.ownerId === myId;
   $('soloEndBtn').classList.toggle('hidden', !(owner && alivePlayerCount <= 1 && s.alive && alivePlayerCount >= 1 && isSoloGame()));
@@ -1246,16 +1258,17 @@ window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
   if (e.code === 'KeyE') { doInteract(); e.preventDefault(); }
   if (e.code === 'KeyV') { local.thirdPerson = !local.thirdPerson; }
+  if (e.code === 'KeyQ') { send({ t: 'taunt' }); }
   if (e.code === 'Space') e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
 function tryShoot() {
   if (!inGame || !self || !self.alive || anyModalOpen()) return;
+  if (self.role !== 'killer') { toast('只有殺手可以開槍', 'warn'); return; }
   const now = performance.now();
   if (now < lastShotAt + 280) return;
-  if (self.invisMs > 0) { toast('隱形中不能開槍', 'warn'); return; }
-  if (self.ammo <= 0) { toast('沒有子彈了', 'warn'); return; }
+  if (self.gunCooldownMs > 0) { toast('槍冷卻中', 'warn'); return; }
   lastShotAt = now;
   playSfx('shoot', 0.6);
   let dir;
@@ -1267,8 +1280,6 @@ function tryShoot() {
     dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
   }
   send({ t: 'shoot', dx: dir.x, dy: dir.y, dz: dir.z });
-  self.ammo--;
-  $('hudAmmo').textContent = self.ammo;
 }
 
 function doInteract() {
@@ -1437,6 +1448,7 @@ function frame(now) {
       q.visible = vis && c.marker === '?';
       bang.visible = false;
     } else { q.visible = false; bang.visible = false; }
+    if (g.userData.noteSprite) g.userData.noteSprite.visible = c.kind === 'player' && vis && c.noteUntil && performance.now() < c.noteUntil;
     // 互動提示（僅任務/商人，靠最近）
     if (c.kind === 'npc' && alive && (c.npcKind === 'quest' || c.npcKind === 'merchant') && dist < 3.6) {
       if (!promptNpc || dist < promptNpc._d) {

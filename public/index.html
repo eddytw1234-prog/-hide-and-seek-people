@@ -101,9 +101,11 @@
 <!-- HUD -->
 <div id="hud" class="hidden">
   <div class="box top-left">
+    <div>身分：<b id="hudRole">-</b></div>
     <div>子彈：<b id="hudAmmo">0</b></div>
     <div>局內金幣：<span id="hudCoins" class="coin">0</span></div>
     <div>存活玩家：<b id="hudAlive">0</b></div>
+    <div>嘲諷：<b id="hudTaunt">就緒</b></div>
   </div>
   <div class="box top-center">
     <div id="hudTimer">00:00</div>
@@ -120,7 +122,7 @@
   <div class="box hidden" id="interactPrompt"></div>
   <div id="invisBanner" class="hidden"></div>
   <div id="spectatorBanner" class="hidden">旁觀中 — 不能開槍、買東西、做任務</div>
-  <div class="controls">WASD 移動 ・ Shift 奔跑 ・ 滑鼠 轉視角 ・ 左鍵 開槍 ・ E 互動 ・ V 切換視角 ・ Esc 解除滑鼠鎖定</div>
+  <div class="controls">WASD 移動 ・ Shift 奔跑 ・ 滑鼠 轉視角 ・ 左鍵 開槍(殺手) ・ E 互動 ・ Q 嘲諷(躲藏者) ・ V 切換視角 ・ Esc 解除滑鼠鎖定</div>
   <button id="soloEndBtn" class="ghost small hidden">結束單人測試對局</button>
 </div>
 
