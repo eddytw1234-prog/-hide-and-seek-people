@@ -85,8 +85,9 @@ function getRoom(weight) {
   if (!room) {
     room = {
       weight, map: SH.buildMap(weight), state: 'lobby', ownerId: null,
-      players: new Map(), npcs: [], nextNpcId: 1, startedAt: 0, elapsed: 0,
+      players: new Map(),       npcs: [], nextNpcId: 1, startedAt: 0, elapsed: 0,
       startCount: 0, spectatorOn: true, waveTriggered: new Set(), nextAmmoAt: 0, lastUpdate: 0,
+      nextBehaviorAt: 0,
     };
     rooms.set(weight, room);
   }
@@ -256,6 +257,7 @@ function leaveRoom(conn, silent = false) {
         id: room.nextNpcId++, kind: 'copy', app: p.appearanceId, x: p.x, z: p.z, ry: p.ry,
         goal: SH.randomOpenPoint(room.map, Math.random, 6), speed: 1.7, runner: false,
         fleeUntil: 0, marker: '', leaving: false, wave: null, target: null,
+        mode: 'wander', modeUntil: 0, modeCount: 0, modeSlot: 0,
       });
     }
     p.left = true; p.alive = false; p.out = true;
@@ -335,6 +337,7 @@ function startGame(room, starterConn) {
         ry: Math.random() * Math.PI * 2, goal: SH.randomOpenPoint(map, Math.random, 8),
         speed: Math.random() < 0.35 ? 3.4 + Math.random() * 0.6 : 1.4 + Math.random() * 0.8,
         runner: false, fleeUntil: 0, marker: '', leaving: false, wave: null, target: null, goalT: 0,
+        mode: 'wander', modeUntil: 0, modeCount: 0, modeSlot: 0,
       };
       npc.runner = npc.speed > 3;
       room.npcs.push(npc);
@@ -344,8 +347,11 @@ function startGame(room, starterConn) {
 
   // 玩家人數 < 5 時，額外新增 16 名 NPC（2 種裝扮，各 8 名）
   if (n < 5) {
-    const extraApps = [randomCommon(), randomCommon()];
-    while (extraApps[1] === extraApps[0]) extraApps[1] = randomCommon();
+    const used = new Set([...room.players.values()].map(p => p.appearanceId));
+    const pool = SH.COMMON_APPEARANCES.map(a => a.id).filter(id => !used.has(id));
+    const pick = () => pool.length ? pool.splice(Math.floor(Math.random() * pool.length), 1)[0] : randomCommon();
+    const extraApps = [pick(), pick()];
+    if (extraApps[1] === extraApps[0]) extraApps[1] = pick();
     for (let i = 0; i < 16; i++) {
       const app = extraApps[i < 8 ? 0 : 1];
       const pt = SH.randomOpenPoint(map, Math.random, 8);
@@ -354,6 +360,7 @@ function startGame(room, starterConn) {
         ry: Math.random() * Math.PI * 2, goal: SH.randomOpenPoint(map, Math.random, 8),
         speed: Math.random() < 0.35 ? 3.4 + Math.random() * 0.6 : 1.4 + Math.random() * 0.8,
         runner: false, fleeUntil: 0, marker: '', leaving: false, wave: null, target: null, goalT: 0,
+        mode: 'wander', modeUntil: 0, modeCount: 0, modeSlot: 0,
       };
       npc.runner = npc.speed > 3;
       room.npcs.push(npc);
@@ -423,6 +430,7 @@ function startGame(room, starterConn) {
       id: room.nextNpcId++, kind: 'merchant', app: randomCommon(), x: spot.x, z: spot.z,
       ry: Math.atan2(-spot.x, -spot.z), goal: null, speed: 0, runner: false,
       fleeUntil: 0, marker: '', leaving: false, wave: null, target: null, goalT: 0,
+      mode: 'wander', modeUntil: 0, modeCount: 0, modeSlot: 0,
       title: '商人',
     });
   }
@@ -572,6 +580,18 @@ function rayEntity(o, d, ex, ez, rad, y0, y1, maxT) {
   return t;
 }
 
+function charBlocked(x, z, selfNpc, room) {
+  for (const p of room.players.values()) {
+    if (p.left || !p.alive) continue;
+    if (Math.hypot(p.x - x, p.z - z) < 0.75) return true;
+  }
+  for (const o of room.npcs) {
+    if (o === selfNpc || o.leaving || o.gone) continue;
+    if (Math.hypot(o.x - x, o.z - z) < 0.75) return true;
+  }
+  return false;
+}
+
 function broadcast(room, obj) {
   const s = JSON.stringify(obj);
   for (const p of room.players.values()) {
@@ -686,6 +706,35 @@ setInterval(() => {
     room.elapsed = elapsed;
     const map = room.map;
 
+    // --- 隨機觸發群體機制（排隊 / 遊玩）---
+    if (!room.nextBehaviorAt) room.nextBehaviorAt = now + 6000 + Math.random() * 6000;
+    if (now >= room.nextBehaviorAt) {
+      const candidates = room.npcs.filter(n => n.kind === 'copy' && !n.leaving && !(n.fleeUntil > now) && (n.mode || 'wander') === 'wander');
+      if (candidates.length >= 3) {
+        const count = Math.min(candidates.length, 3 + Math.floor(Math.random() * 4));
+        const shuffled = candidates.slice().sort(() => Math.random() - 0.5);
+        const group = shuffled.slice(0, count);
+        const type = Math.random() < 0.5 ? 'queue' : 'play';
+        const center = SH.randomOpenPoint(map, Math.random, 6);
+        if (type === 'queue') {
+          const ang = Math.random() * Math.PI * 2;
+          const dir = { x: Math.cos(ang), z: Math.sin(ang) };
+          group.forEach((n, i) => {
+            n.mode = 'queue'; n.modeUntil = now + 9000 + Math.random() * 6000;
+            n.modeCenter = center; n.modeDir = dir; n.modeSlot = i; n.modeCount = count;
+          });
+        } else {
+          const radius = 4 + Math.random() * 3;
+          group.forEach((n, i) => {
+            n.mode = 'play'; n.modeUntil = now + 10000 + Math.random() * 6000;
+            n.modeCenter = center; n.modeRadius = radius; n.modeSlot = i; n.modeCount = count;
+            n.modeAngle = (i / count) * Math.PI * 2;
+          });
+        }
+      }
+      room.nextBehaviorAt = now + 12000 + Math.random() * 10000;
+    }
+
     // --- NPC AI ---
     for (const npc of room.npcs) {
       if (npc.kind !== 'copy' && npc.kind !== 'quest') {
@@ -714,6 +763,7 @@ setInterval(() => {
       }
       const fleeing = npc.fleeUntil > now;
       if (npc.fleeUntil && !fleeing) { npc.fleeUntil = 0; if (npc.kind === 'copy') npc.marker = ''; }
+      if (npc.mode && npc.mode !== 'wander' && npc.modeUntil && now > npc.modeUntil) npc.mode = 'wander';
       let speed = npc.speed;
       if (fleeing) {
         speed = 4.5;
@@ -725,12 +775,44 @@ setInterval(() => {
         if (now > npc.fleeT) { npc.fleeDir = null; }
         if (npc.fleeDir) {
           const nx = npc.x + npc.fleeDir.x * speed * dt, nz = npc.z + npc.fleeDir.z * speed * dt;
-          if (!SH.collide(nx, npc.z, 0.5, map)) npc.x = nx;
-          if (!SH.collide(npc.x, nz, 0.5, map)) npc.z = nz;
+          if (!SH.collide(nx, npc.z, 0.5, map) && !charBlocked(nx, npc.z, npc, room)) npc.x = nx;
+          if (!SH.collide(npc.x, nz, 0.5, map) && !charBlocked(npc.x, nz, npc, room)) npc.z = nz;
           npc.ry = Math.atan2(npc.fleeDir.x, npc.fleeDir.z);
         }
         continue;
       }
+      // 群體機制：排隊 / 遊玩
+      if ((npc.mode === 'queue' || npc.mode === 'play') && !npc.leaving && !fleeing) {
+        let tx, tz;
+        if (npc.mode === 'queue') {
+          const c = npc.modeCenter || { x: 0, z: 0 };
+          const dir = npc.modeDir || { x: 1, z: 0 };
+          const count = npc.modeCount || 1;
+          const spacing = 1.5;
+          const lineLen = (count - 1) * spacing;
+          const slot = npc.modeSlot || 0;
+          tx = c.x + dir.x * (slot * spacing - lineLen / 2);
+          tz = c.z + dir.z * (slot * spacing - lineLen / 2);
+        } else {
+          if (npc.modeAngle === undefined) npc.modeAngle = ((npc.modeSlot || 0) / (npc.modeCount || 1)) * Math.PI * 2;
+          npc.modeAngle += dt * (0.7 + 0.15 * (npc.modeSlot || 0));
+          const c = npc.modeCenter || { x: 0, z: 0 };
+          const r = npc.modeRadius || 4;
+          tx = c.x + Math.cos(npc.modeAngle) * r;
+          tz = c.z + Math.sin(npc.modeAngle) * r;
+        }
+        const dx = tx - npc.x, dz = tz - npc.z, dist = Math.hypot(dx, dz) || 1;
+        npc.ry = Math.atan2(dx, dz);
+        const sp = npc.mode === 'play' ? (npc.speed || 1.5) : Math.min(npc.speed || 1.5, 2.0);
+        if (dist > 0.35) {
+          const nx = npc.x + dx / dist * sp * dt;
+          const nz = npc.z + dz / dist * sp * dt;
+          if (!SH.collide(nx, npc.z, 0.5, map) && !charBlocked(nx, npc.z, npc, room)) npc.x = nx;
+          if (!SH.collide(npc.x, nz, 0.5, map) && !charBlocked(npc.x, nz, npc, room)) npc.z = nz;
+        }
+        continue;
+      }
+
       // 走到目標點
       if (!npc.goal) npc.goal = SH.randomOpenPoint(map, Math.random, 6);
       if (!npc.goalDeadline) npc.goalDeadline = now + 5000 + Math.random() * 6000;
@@ -743,8 +825,8 @@ setInterval(() => {
       npc.ry = Math.atan2(dx, dz);
       const nx = npc.x + dx / dist * speed * dt, nz = npc.z + dz / dist * speed * dt;
       let moved = false;
-      if (!SH.collide(nx, npc.z, 0.5, map)) { npc.x = nx; moved = true; }
-      if (!SH.collide(npc.x, nz, 0.5, map)) { npc.z = nz; moved = true; }
+      if (!SH.collide(nx, npc.z, 0.5, map) && !charBlocked(nx, npc.z, npc, room)) { npc.x = nx; moved = true; }
+      if (!SH.collide(npc.x, nz, 0.5, map) && !charBlocked(npc.x, nz, npc, room)) { npc.z = nz; moved = true; }
       if (!moved) { npc.goal = SH.randomOpenPoint(map, Math.random, 6); npc.goalDeadline = now + 4000; }
     }
     room.npcs = room.npcs.filter(n => !n.gone);

@@ -31,6 +31,9 @@ let renderer, scene, camera;
 let mapGroup = null, charGroup = null, effectGroup = null, beaconGroup = null;
 let chars = new Map();      // key -> char object
 let tracers = [];           // {line, born}
+let dyingChars = [];       // {c, group, start, fade, remove}
+let chatBubbles = [];      // {sprite, group, expiry}
+let lastChatCheck = 0;
 let beacons = new Map();    // npcId -> mesh
 let weaponGroup = null;
 let aimLine = null;
@@ -942,8 +945,20 @@ function upsertPlayer(p) {
     c = { key, id: p.id, kind: 'player', group, appId: app.id, x: p.x, z: p.z, tx: p.x, tz: p.z, ry: p.ry, try_: p.ry, alive: p.alive, inv: p.inv, isSelf: p.id === myId, npcKind: null, marker: '', flee: false, curSpeed: 0, lastX: p.x, lastZ: p.z, invisibleOwn: false };
     chars.set(key, c);
   }
+  const prevAlive = c.alive;
   c.alive = p.alive; c.inv = p.inv;
   c.tx = p.x; c.tz = p.z; c.try_ = p.ry;
+  if (!c.isSelf && prevAlive && !c.alive && !c.deathStart) {
+    c.deathStart = performance.now();
+    dyingChars.push({ c, group: c.group, start: performance.now(), fadeDur: 1200, remove: false });
+    const g = c.group;
+    const ud = g.userData;
+    if (ud && ud.mixer && ud.actions && ud.actions.die) {
+      const act = ud.actions.die;
+      act.reset(); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play();
+      c.animName = 'die';
+    }
+  }
   if (c.isSelf) { c.x = local.x; c.z = local.z; c.tx = local.x; c.tz = local.z; }
   return c;
 }
@@ -955,11 +970,11 @@ function upsertNpc(n) {
   if (!c) {
     const group = buildCharacter(app);
     charGroup.add(group);
-    c = { key, id: n.id, kind: 'npc', group, appId: app.id, x: n.x, z: n.z, tx: n.x, tz: n.z, ry: n.ry, try_: n.ry, alive: true, inv: false, isSelf: false, npcKind: n.kind, marker: '', flee: false, curSpeed: 0, lastX: n.x, lastZ: n.z };
+    c = { key, id: n.id, kind: 'npc', group, appId: app.id, x: n.x, z: n.z, tx: n.x, tz: n.z, ry: n.ry, try_: n.ry, alive: true, inv: false, isSelf: false, npcKind: n.kind, marker: '', flee: false, leaving: false, curSpeed: 0, lastX: n.x, lastZ: n.z };
     chars.set(key, c);
   }
   c.tx = n.x; c.tz = n.z; c.try_ = n.ry;
-  c.marker = n.marker; c.flee = n.flee;
+  c.marker = n.marker; c.flee = n.flee; c.leaving = n.leaving;
   return c;
 }
 
@@ -999,8 +1014,25 @@ function onTick(msg) {
     upsertNpc(n);
   }
   for (const key of [...chars.keys()]) {
-    if (key.startsWith('n') && !seenN.has(key)) removeChar(key);
-    if (key.startsWith('p') && !seenP.has(key) && !chars.get(key).isSelf) removeChar(key);
+    const c = chars.get(key);
+    if (key.startsWith('n') && !seenN.has(key)) {
+      if (c && c.leaving) { removeChar(key); continue; }
+      if (c && !c.dying) {
+        c.dying = true;
+        c.deathStart = performance.now();
+        chars.delete(key);
+        dyingChars.push({ c, group: c.group, start: performance.now(), fadeDur: 1300, remove: true });
+        const g = c.group;
+        const ud = g.userData;
+        if (ud && ud.mixer && ud.actions && ud.actions.die) {
+          const act = ud.actions.die;
+          act.reset(); act.setLoop(THREE.LoopOnce, 1); act.clampWhenFinished = true; act.play();
+          c.animName = 'die';
+        }
+      }
+      continue;
+    }
+    if (key.startsWith('p') && !seenP.has(key) && !chars.get(key)?.isSelf) removeChar(key);
   }
 
   updateHudDynamic(msg);
@@ -1142,8 +1174,12 @@ document.addEventListener('mousemove', (e) => {
   if (!pointerLocked || !inGame || !self) return;
   const sens = 0.0023;
   local.yaw -= e.movementX * sens;
-  local.pitch -= e.movementY * sens;
-  local.pitch = Math.max(-1.45, Math.min(1.45, local.pitch));
+  if (!local.thirdPerson) {
+    local.pitch -= e.movementY * sens;
+    local.pitch = Math.max(-1.45, Math.min(1.45, local.pitch));
+  } else {
+    local.pitch = 0;
+  }
 });
 canvas.addEventListener('mousedown', (e) => {
   if (e.button === 0 && pointerLocked) tryShoot();
@@ -1262,7 +1298,7 @@ function frame(now) {
     const fwdX = -Math.sin(local.yaw), fwdZ = -Math.cos(local.yaw);
     // 相機固定在玩家正後方，不隨俯仰或移動偏移
     camera.position.set(local.x - fwdX * 3.6, 2.35, local.z - fwdZ * 3.6);
-    camera.rotation.set(local.pitch, local.yaw, 0);
+    camera.rotation.set(0, local.yaw, 0);
     camera.rotation.order = 'YXZ';
     // 第三人稱準星改為水平射擊線：由玩家前方胸高直線延伸到牆或 40 單位
     if (aimLine) {
@@ -1323,7 +1359,7 @@ function frame(now) {
     const dist = Math.hypot(c.x - local.x, c.z - local.z);
     let vis = true;
     if (c.kind === 'player') {
-      if (!c.alive) vis = false;
+      if (!c.alive && !(c.deathStart && performance.now() - c.deathStart < 1300)) vis = false;
       else if (c.inv) vis = false;
       else if (!spectating && dist > 44) vis = false;
       // 旁觀者：看得到所有存活玩家的位置（距離不限）
@@ -1409,6 +1445,89 @@ function frame(now) {
     mctx.beginPath(); mctx.arc(sx, sz, 4, 0, Math.PI * 2); mctx.fill();
     mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.5;
     mctx.beginPath(); mctx.arc(sx, sz, 4, 0, Math.PI * 2); mctx.stroke();
+  }
+
+  // --- 死亡角色淡出 ---
+  for (let i = dyingChars.length - 1; i >= 0; i--) {
+    const dc = dyingChars[i];
+    const age = (performance.now() - dc.start) / dc.fadeDur;
+    const g = dc.group;
+    if (g.userData && g.userData.mixer) g.userData.mixer.update(dt);
+    const alpha = Math.max(0, 1 - age);
+    setCharOpacity(g, alpha < 1 ? alpha : 1);
+    // keep visible
+    g.visible = true;
+    if (age >= 1) {
+      if (dc.remove) {
+        if (g.parent) g.parent.remove(g);
+        disposeGroup(g);
+      } else {
+        setCharOpacity(g, 1);
+        g.visible = false;
+      }
+      if (dc.c) dc.c.deathStart = null;
+      dyingChars.splice(i, 1);
+    }
+  }
+
+  // --- 輕量分離，避免角色穿模（視覺層）---
+  const visChars = [...chars.values()].filter(c => c.group.visible);
+  for (const c of visChars) {
+    let px = 0, pz = 0;
+    for (const o of visChars) {
+      if (o === c) continue;
+      const dx = c.group.position.x - o.group.position.x;
+      const dz = c.group.position.z - o.group.position.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0 && d < 1.05) {
+        const push = (1.05 - d) * 0.22;
+        px += (dx / d) * push;
+        pz += (dz / d) * push;
+      }
+    }
+    c.group.position.x += px;
+    c.group.position.z += pz;
+  }
+
+  // --- 聊天機制：兩個玩家面對面 ---
+  if (performance.now() - lastChatCheck > 1200) {
+    lastChatCheck = performance.now();
+    const alivePlayers = [...chars.values()].filter(c => c.kind === 'player' && c.alive && c.group.visible);
+    for (let i = 0; i < alivePlayers.length; i++) {
+      for (let j = i + 1; j < alivePlayers.length; j++) {
+        const a = alivePlayers[i], b = alivePlayers[j];
+        const ax = a.group.position.x, az = a.group.position.z;
+        const bx = b.group.position.x, bz = b.group.position.z;
+        const d = Math.hypot(ax - bx, az - bz);
+        if (d > 3.2 || d < 0.5) continue;
+        const aFwd = { x: Math.sin(a.group.rotation.y), z: Math.cos(a.group.rotation.y) };
+        const bFwd = { x: Math.sin(b.group.rotation.y), z: Math.cos(b.group.rotation.y) };
+        const toB = { x: (bx - ax) / d, z: (bz - az) / d };
+        const toA = { x: (ax - bx) / d, z: (az - bz) / d };
+        const dotA = aFwd.x * toB.x + aFwd.z * toB.z;
+        const dotB = bFwd.x * toA.x + bFwd.z * toA.z;
+        if (dotA > 0.75 && dotB > 0.75) {
+          const hasBubble = (g) => chatBubbles.some(cb => cb.group === g && cb.expiry > performance.now());
+          if (hasBubble(a.group) || hasBubble(b.group)) continue;
+          if (Math.random() > 0.45) continue;
+          const expiry = performance.now() + 2600;
+          for (const c of [a, b]) {
+            const sprite = makeTextSprite('💬', '#ffffff', '#222', 64);
+            sprite.scale.set(0.55, 0.55, 1);
+            sprite.position.set(0, 2.6, 0);
+            c.group.add(sprite);
+            chatBubbles.push({ sprite, group: c.group, expiry });
+          }
+        }
+      }
+    }
+  }
+  for (let i = chatBubbles.length - 1; i >= 0; i--) {
+    const cb = chatBubbles[i];
+    if (performance.now() >= cb.expiry) {
+      if (cb.sprite.parent) cb.sprite.parent.remove(cb.sprite);
+      chatBubbles.splice(i, 1);
+    }
   }
 
   renderer.render(scene, camera);
