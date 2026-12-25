@@ -970,10 +970,6 @@ async function onStarted(msg) {
     const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.24), new THREE.MeshLambertMaterial({ color: '#78909c' }));
     barrel.position.set(0.02, 0.0, -0.4); weaponGroup.add(barrel);
   }
-  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.14), new THREE.MeshLambertMaterial({ color: '#f2c9a0' }));
-  hand.position.set(0.02, -0.14, 0.16); weaponGroup.add(hand);
-  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.32), new THREE.MeshLambertMaterial({ color: '#3498db' }));
-  sleeve.position.set(0.04, -0.19, 0.36); weaponGroup.add(sleeve);
   weaponGroup.position.set(0.42, -0.4, -1.05);
   weaponGroup.scale.setScalar(0.75);
   camera.add(weaponGroup);
@@ -1364,6 +1360,17 @@ function frame(now) {
     if (aimLine) aimLine.visible = false;
   }
   if (weaponGroup) weaponGroup.visible = !third && alive;
+  if (weaponGroup && !third && alive) {
+    const moving = !!(keys.w || keys.a || keys.s || keys.d || keys.W || keys.A || keys.S || keys.D);
+    const t = performance.now() * 0.001;
+    const rate = moving ? 9 : 2.2;
+    const amp = moving ? 0.018 : 0.006;
+    const rotAmp = moving ? 0.025 : 0.008;
+    weaponGroup.position.x = 0.42 + Math.sin(t * rate * 0.7) * (amp * 0.5);
+    weaponGroup.position.y = -0.4 + Math.sin(t * rate) * amp;
+    weaponGroup.rotation.z = Math.sin(t * rate * 0.8) * rotAmp;
+    weaponGroup.rotation.x = Math.sin(t * rate * 0.5) * (rotAmp * 0.6);
+  }
   const crosshair = $('crosshair');
   crosshair.classList.toggle('third', !!third);
   crosshair.style.display = alive ? 'block' : 'none';
