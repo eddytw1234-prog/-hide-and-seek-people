@@ -241,6 +241,30 @@ function fillAppSelect(container, current) {
     if (!a) continue;
     addCard(id, a.type === 'outfit' ? `【${a.tier}】${a.name}` : a.name, a);
   }
+  if (!container.dataset.dragInit) {
+    container.dataset.dragInit = '1';
+    let isDown = false, startX = 0, scrollLeft = 0, moved = false;
+    container.addEventListener('mousedown', (e) => {
+      isDown = true; moved = false;
+      container.classList.add('dragging');
+      startX = e.pageX - container.offsetLeft;
+      scrollLeft = container.scrollLeft;
+    });
+    const endDrag = () => { isDown = false; container.classList.remove('dragging'); };
+    container.addEventListener('mouseleave', endDrag);
+    container.addEventListener('mouseup', endDrag);
+    container.addEventListener('mousemove', (e) => {
+      if (!isDown) return;
+      e.preventDefault();
+      const x = e.pageX - container.offsetLeft;
+      const walk = (x - startX) * 1.2;
+      if (Math.abs(walk) > 3) moved = true;
+      container.scrollLeft = scrollLeft - walk;
+    });
+    container.addEventListener('click', (e) => {
+      if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; }
+    }, true);
+  }
 }
 
 function drawRandomPreview(canvas) {
@@ -393,7 +417,10 @@ function escapeHtml(s) {
 
 // 選取由 fillAppSelect 內的卡片點擊處理
 $('spectatorCheck').addEventListener('change', (e) => send({ t: 'spectatorSetting', on: e.target.checked }));
-$('startBtn').addEventListener('click', () => send({ t: 'start' }));
+$('startBtn').addEventListener('click', () => {
+  send({ t: 'start' });
+  try { const p = canvas.requestPointerLock?.(); if (p && p.catch) p.catch(() => {}); } catch { /* 忽略 */ }
+});
 $('leaveRoomBtn').addEventListener('click', () => {
   send({ t: 'leaveRoom' });
   gameElapsed = 0;
@@ -932,6 +959,8 @@ async function onStarted(msg) {
   inGame = true;
   showHudOnly();
   updateHudStatic();
+  // 開局自動鎖定滑鼠到畫面中心並隱藏游標
+  try { const p = canvas.requestPointerLock?.(); if (p && p.catch) p.catch(() => {}); } catch { /* 忽略 */ }
 }
 
 function upsertPlayer(p) {
@@ -1300,18 +1329,8 @@ function frame(now) {
     camera.position.set(local.x - fwdX * 3.6, 2.35, local.z - fwdZ * 3.6);
     camera.rotation.set(0, local.yaw, 0);
     camera.rotation.order = 'YXZ';
-    // 第三人稱準星改為水平射擊線：由玩家前方胸高直線延伸到牆或 40 單位
-    if (aimLine) {
-      const dirH = new THREE.Vector3(fwdX, 0, fwdZ);
-      const start = new THREE.Vector3(local.x + fwdX * 0.6, 1.45, local.z + fwdZ * 0.6);
-      const dist = rayMapDist(start, dirH, 40);
-      const end = start.clone().addScaledVector(dirH, dist);
-      const attr = aimLine.geometry.attributes.position;
-      attr.setXYZ(0, start.x, start.y, start.z);
-      attr.setXYZ(1, end.x, end.y, end.z);
-      attr.needsUpdate = true;
-      aimLine.visible = true;
-    }
+    // 第三人稱不顯示紅線，改用紅色十字準星（CSS #crosshair.third）
+    if (aimLine) aimLine.visible = false;
   } else {
     camera.position.set(local.x, alive ? 1.6 : 1.6 + 1.2, local.z);
     camera.rotation.set(local.pitch, local.yaw, 0);
@@ -1319,7 +1338,9 @@ function frame(now) {
     if (aimLine) aimLine.visible = false;
   }
   if (weaponGroup) weaponGroup.visible = !third && alive;
-  $('crosshair').style.display = alive && !third ? 'block' : 'none';
+  const crosshair = $('crosshair');
+  crosshair.classList.toggle('third', !!third);
+  crosshair.style.display = alive ? 'block' : 'none';
 
   // --- 角色更新 ---
   let promptText = '', promptNpc = null;
