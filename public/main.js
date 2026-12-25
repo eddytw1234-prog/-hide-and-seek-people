@@ -351,7 +351,8 @@ $('drawBtn').addEventListener('click', () => {
 });
 // 選取由 fillAppSelect 內的卡片點擊處理
 
-function onDrawResult(msg) {
+let pendingDraw = null;
+function showDrawResult(msg) {
   playSfx('draw', 0.8);
   const p = msg.prize;
   const app = (p && p.app) ? p.app : SH.appearanceOf(p.id);
@@ -363,6 +364,17 @@ function onDrawResult(msg) {
   $('drawCoins').textContent = msg.coins;
   const cv = $('drawPreviewCanvas');
   if (cv) renderModelPreview(cv, app);
+  $('drawBtn').disabled = meta.coins < SH.DRAW_COST;
+}
+function onDrawResult(msg) {
+  pendingDraw = msg;
+  $('drawBtn').disabled = true;
+  $('drawResult').innerHTML = `
+    <div class="draw-anim">
+      <div class="draw-wheel"></div>
+      <div class="sub" style="margin-top:8px">抽取中…</div>
+    </div>`;
+  setTimeout(() => showDrawResult(pendingDraw), 1600);
 }
 
 // ============================================================

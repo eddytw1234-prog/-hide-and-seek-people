@@ -714,14 +714,15 @@ setInterval(() => {
         const count = Math.min(candidates.length, 3 + Math.floor(Math.random() * 4));
         const shuffled = candidates.slice().sort(() => Math.random() - 0.5);
         const group = shuffled.slice(0, count);
-        const type = Math.random() < 0.5 ? 'queue' : 'play';
+        const type = Math.random() < 0.75 ? 'queue' : 'play';
         const center = SH.randomOpenPoint(map, Math.random, 6);
         if (type === 'queue') {
           const ang = Math.random() * Math.PI * 2;
           const dir = { x: Math.cos(ang), z: Math.sin(ang) };
+          const qid = `${now}-${Math.random().toString(36).slice(2, 7)}`;
           group.forEach((n, i) => {
-            n.mode = 'queue'; n.modeUntil = now + 9000 + Math.random() * 6000;
-            n.modeCenter = center; n.modeDir = dir; n.modeSlot = i; n.modeCount = count;
+            n.mode = 'queue'; n.modeUntil = now + 12000 + Math.random() * 8000;
+            n.modeCenter = center; n.modeDir = dir; n.modeSlot = i; n.modeCount = count; n.queueId = qid;
           });
         } else {
           const radius = 4 + Math.random() * 3;
@@ -783,6 +784,8 @@ setInterval(() => {
       }
       // 群體機制：排隊 / 遊玩
       if ((npc.mode === 'queue' || npc.mode === 'play') && !npc.leaving && !fleeing) {
+        // 排隊中可隨機自行離隊
+        if (npc.mode === 'queue' && Math.random() < 0.0018) { npc.mode = 'wander'; continue; }
         let tx, tz;
         if (npc.mode === 'queue') {
           const c = npc.modeCenter || { x: 0, z: 0 };
