@@ -17,23 +17,35 @@
   <div class="panel">
     <h1>人物躲貓貓</h1>
     <p class="sub">玩家混在大量 NPC 之中。找出其他玩家並擊殺，最後存活者獲勝。NPC 的外觀完全複製某一位玩家的外貌。</p>
-    <div class="row">
-      <label>名字</label>
-      <input id="nameInput" type="text" maxlength="12" placeholder="輸入你的名字">
-      <button id="helloBtn">確認</button>
-      <span id="helloStatus" class="sub" style="margin:0"></span>
-      <span class="spacer"></span>
-      <span>場外金幣：<span id="menuCoins" class="coin">-</span></span>
+    <div id="loginStep">
+      <div class="row">
+        <label>名字</label>
+        <input id="nameInput" type="text" maxlength="12" placeholder="輸入你的名字">
+        <button id="helloBtn">確認</button>
+        <span id="helloStatus" class="sub" style="margin:0"></span>
+      </div>
+      <p class="small-note">輸入名字並確認後，進入選擇地圖的介面。</p>
     </div>
-    <div class="row" style="margin-top: 14px;">
-      <button id="openDrawBtn" class="ghost">抽獎盤（500 場外金幣）</button>
-      <span class="spacer"></span>
-      <span>預設外貌：</span>
-      <select id="defaultAppSelect"><option value="random">每局隨機常見外貌</option></select>
+    <div id="mapStep" class="hidden">
+      <div class="row">
+        <span>玩家：<b id="playerName"></b></span>
+        <span class="spacer"></span>
+        <span>場外金幣：<span id="menuCoins" class="coin">-</span></span>
+      </div>
+      <div class="row" style="margin-top: 14px;">
+        <button id="openDrawBtn" class="ghost">抽獎盤（500 場外金幣）</button>
+        <span class="spacer"></span>
+        <span>預設外貌：</span>
+        <select id="defaultAppSelect"><option value="random">每局隨機常見外貌</option></select>
+      </div>
+      <h3>選擇地圖</h3>
+      <div id="mapCards" class="maps"></div>
+      <p class="small-note">原型規則：規格人數為 3–10 人；原型允許 1 人開局測試。新玩家起始場外金幣 600。地圖房間為公開房間，同一張地圖最多 10 人。</p>
+      <div class="row" style="margin-top: 12px;">
+        <span class="spacer"></span>
+        <button id="changeNameBtn" class="ghost small">更換名字</button>
+      </div>
     </div>
-    <h3>選擇地圖</h3>
-    <div id="mapCards" class="maps"></div>
-    <p class="small-note">原型規則：規格人數為 3–10 人；原型允許 1 人開局測試。新玩家起始場外金幣 600。地圖房間為公開房間，同一張地圖最多 10 人。</p>
   </div>
 </div>
 

@@ -62,9 +62,9 @@ export const COINS_PER_QUEST = 10;
 export const MAX_QUESTS = 6;
 
 export const MAP_DEFS = {
-  100:  { weight: 100,  name: '小鎮市集', theme: 'stalls', size: 60 },
-  500:  { weight: 500,  name: '城堡慶典', theme: 'fair',   size: 68 },
-  1000: { weight: 1000, name: '古堡迷宮', theme: 'expo',   size: 54 },
+  100:  { weight: 100,  name: '郊區街區', theme: 'stalls', size: 60 },
+  500:  { weight: 500,  name: '市中心慶典', theme: 'fair',   size: 68 },
+  1000: { weight: 1000, name: '古堡防線', theme: 'expo',   size: 54 },
 };
 
 function rng(seed) {
@@ -78,40 +78,48 @@ function rng(seed) {
 }
 
 const PALETTES = {
-  stalls: { ground: '#7cb342', sky: '#87ceeb', fog: '#c8e6f5', wall: '#8d6e63', path: '#c9b28b', plaza: '#d7c7a4' },
-  fair:   { ground: '#8bc34a', sky: '#a7d8f0', fog: '#d9ecf7', wall: '#bcaaa4', path: '#d8c8a4', plaza: '#e2d4b2' },
-  expo:   { ground: '#90a4ae', sky: '#b0bec5', fog: '#b0bec5', wall: '#607d8b', path: '#b3c0c8', plaza: '#c8d2d8' },
+  stalls: { ground: '#86b04a', sky: '#8fd0f0', fog: '#cfe8f5', wall: '#d7d0c0', path: '#79828f', plaza: '#c9c2b0' },
+  fair:   { ground: '#8fa08a', sky: '#a7d8f0', fog: '#d9ecf7', wall: '#cfc8ba', path: '#6f7888', plaza: '#d6cbb2' },
+  expo:   { ground: '#7e8f7c', sky: '#b8c4cc', fog: '#b8c4cc', wall: '#9aa3ad', path: '#b3a98f', plaza: '#c2b89e' },
 };
 
-// 各模型原始 bounding box（w, h, d）；著色建築以去掉顏色後綴的名稱查表
+// 各模型原始 bounding box（w, h, d）
 const NATIVE = {
-  market: [1.8, 1.0, 1.3], tavern: [1.2, 1.4, 1.3], home_A: [0.8, 0.9, 0.9], home_B: [0.9, 1.3, 1.1],
-  blacksmith: [1.3, 1.0, 1.2], church: [1.0, 1.6, 1.2], castle: [2.0, 4.0, 2.3], barracks: [1.4, 1.6, 1.6],
-  archeryrange: [1.7, 1.8, 1.6], tower_A: [1.0, 2.2, 1.2], tower_B: [1.2, 2.5, 1.4], well: [0.7, 0.8, 0.8],
-  windmill: [1.1, 1.5, 0.8], watermill: [1.1, 1.6, 1.2],
-  tent: [0.5, 0.5, 0.5], barrel: [0.2, 0.2, 0.2], crate_A_big: [0.2, 0.2, 0.2], crate_A_small: [0.1, 0.1, 0.1],
-  crate_B_big: [0.2, 0.2, 0.2], crate_B_small: [0.1, 0.1, 0.1], crate_long_A: [0.4, 0.2, 0.2],
-  crate_long_B: [0.4, 0.2, 0.2], crate_long_C: [0.4, 0.2, 0.2], crate_open: [0.3, 0.2, 0.2],
-  resource_lumber: [0.7, 0.2, 0.3], resource_stone: [0.4, 0.3, 0.4], sack: [0.1, 0.1, 0.2],
-  wheelbarrow: [0.2, 0.2, 0.5], pallet: [0.3, 0.1, 0.3], ladder: [0.3, 0.8, 0.1], target: [0.2, 0.3, 0.1],
-  weaponrack: [0.2, 0.2, 0.1], bucket_arrows: [0.1, 0.2, 0.1], bucket_empty: [0.1, 0.1, 0.1], bucket_water: [0.1, 0.1, 0.1],
-  flag: [0.1, 0.3, 0.3],
-  tree_single_A: [0.6, 1.2, 0.5], tree_single_B: [0.7, 1.2, 0.7], trees_A_medium: [1.8, 1.3, 1.8],
-  trees_A_large: [1.9, 0.9, 2.0], trees_B_medium: [1.9, 1.2, 1.8], trees_B_large: [1.8, 1.2, 1.9],
-  hills_A_trees: [1.8, 1.3, 1.7], mountain_A_grass_trees: [1.9, 2.2, 1.9], mountain_B_grass_trees: [1.8, 2.5, 1.9],
-  rock_single_A: [0.3, 0.1, 0.3], rock_single_B: [0.3, 0.1, 0.2], rock_single_C: [0.3, 0.2, 0.3], rock_single_E: [0.5, 0.2, 0.3],
+  building_type_b: [1.83, 1.14, 1.14], building_type_d: [1.76, 1.24, 1.03], building_type_f: [1.43, 1.14, 1.41],
+  building_type_n: [1.78, 1.14, 1.38], building_type_s: [1.41, 1.14, 1.09], building_type_t: [1.31, 1.16, 1.41],
+  fence_1x4: [1.68, 0.27, 0.44], fence_1x3: [1.28, 0.27, 0.44], planter: [0.4, 0.18, 0.3],
+  sedan: [1.5, 1.3, 2.55], taxi: [1.5, 1.5, 2.75], delivery: [1.5, 1.65, 3.25], van: [1.5, 1.35, 2.75],
+  police: [1.5, 1.3, 3.1], suv: [1.5, 1.3, 2.7], hatchback_sports: [1.3, 1.1, 2.85], truck: [1.5, 1.3, 2.95],
+  race: [1.3, 0.73, 2.56], suv_luxury: [1.5, 1.3, 2.85], sedan_sports: [1.3, 1.1, 2.55], cone: [0.48, 0.6, 0.48],
+  building_a: [0.88, 1.29, 0.94], building_b: [0.97, 1.29, 0.94], building_c: [0.88, 0.89, 1.09],
+  building_d: [0.84, 1.29, 0.9], building_e: [1.64, 0.89, 1.01], building_f: [0.84, 1.69, 1.03],
+  building_g: [0.97, 1.69, 0.92], building_h: [0.88, 1.29, 1.01], building_i: [1.24, 1.68, 1.3],
+  building_j: [2.08, 1.69, 1.34], building_k: [2.08, 1.47, 0.94], building_l: [1.37, 2.27, 1.4],
+  building_m: [1.24, 3.15, 1.24], building_n: [2.32, 2.48, 1.82],
+  building_skyscraper_a: [1.36, 2.88, 1.36], building_skyscraper_b: [1.36, 4.48, 1.36],
+  building_skyscraper_c: [1.28, 4.08, 1.39], building_skyscraper_d: [1.28, 5.47, 1.39], building_skyscraper_e: [1.29, 4.08, 1.24],
+  detail_parasol_a: [0.35, 0.45, 0.4], detail_parasol_b: [0.35, 0.45, 0.4],
+  wall: [1, 1.31, 1], siege_catapult: [1.73, 1.33, 1.21], siege_trebuchet: [1.85, 1.96, 1.26],
+  siege_ballista: [1.63, 0.91, 1.2], siege_tower: [1.97, 2.68, 1.21],
+  flag_banner_long: [0.04, 2.17, 0.63], flag_wide: [0.11, 0.87, 0.55], flag_pennant: [0.11, 0.87, 0.57],
+  tree_large: [0.89, 1.85, 0.89], tree_small: [0.74, 1.35, 0.72],
+  rocks_large: [1.2, 0.5, 1.35], rocks_small: [1.03, 0.5, 1.11], ground_hills: [1, 0.29, 1],
+  tower_square_build_d: [1.1, 1.77, 1.1], tower_square_build_e: [1.1, 1.74, 1.1],
+  tower_round_build_d: [1, 1.79, 1], tower_round_build_f: [1, 1.79, 1],
+  weapon_turret: [0.51, 0.53, 0.62], weapon_ballista: [0.66, 0.5, 0.78], weapon_cannon: [0.6, 0.53, 0.6], weapon_catapult: [0.6, 0.46, 0.84],
+  detail_crystal_large: [0.89, 0.55, 0.86], detail_crystal: [0.25, 0.42, 0.29],
+  detail_rocks_large: [0.89, 0.41, 0.86], detail_rocks: [0.6, 0.18, 0.61],
+  detail_tree: [0.35, 0.53, 0.35], tile_tree: [1, 0.96, 1],
 };
 
 function nativeOf(model) {
-  const m = /^building_(.+)_(red|blue|green|yellow)$/.exec(model);
-  const key = m ? m[1] : (model.startsWith('flag_') ? 'flag' : model);
-  return NATIVE[key] || NATIVE[model] || [1, 1, 1];
+  return NATIVE[model] || [1, 1, 1];
 }
 
 const MAP_STYLE = {
-  stalls: { wallModel: 'fence_wood_straight', wallH: 1.5, wallTile: 3.0, clearR: 8.6 },
-  fair:   { wallModel: 'fence_stone_straight', wallH: 1.6, wallTile: 3.0, clearR: 9.0 },
-  expo:   { wallModel: 'wall_straight', wallH: 3.6, wallTile: 4.0, clearR: 8.6 },
+  stalls: { wallModel: 'fence_1x4', wallH: 1.8, wallTile: 3.2, clearR: 9.5 },
+  fair:   { wallModel: 'fence_1x4', wallH: 1.8, wallTile: 3.2, clearR: 9.5 },
+  expo:   { wallModel: 'wall', wallH: 3.4, wallTile: 3.0, clearR: 9.5 },
 };
 
 export function buildMap(weight) {
@@ -123,6 +131,8 @@ export function buildMap(weight) {
   const boxes = [];
   const paths = [];
   const gapHalf = 6.5;
+  const R_N = Math.PI, R_E = Math.PI / 2, R_W = -Math.PI / 2;
+  const SCENERY = /^(tree|tile_tree|detail_tree|detail_crystal|ground_hills|rocks|detail_rocks)/;
 
   // 出口：東側 (+x, z=0) 與北側 (z=-H, x=0)
   const exits = [
@@ -133,24 +143,22 @@ export function buildMap(weight) {
   function put(model, x, z, h, opts = {}) {
     const nd = nativeOf(model);
     const k = h / nd[1];
-    const w = opts.w !== undefined ? opts.w : nd[0] * k;
-    const d = opts.d !== undefined ? opts.d : nd[2] * k;
-    const tree = /^(tree|trees|hills|mountain|rock)/.test(model);
-    const kind = opts.kind || (model.startsWith('wall_') ? 'wall' : tree ? 'tree' : 'model');
+    let w = opts.w !== undefined ? opts.w : nd[0] * k;
+    let d = opts.d !== undefined ? opts.d : nd[2] * k;
+    if (opts.rot && Math.abs(Math.sin(opts.rot)) > 0.7) { const t = w; w = d; d = t; }
+    const kind = opts.kind || (model.startsWith('wall_') ? 'wall' : SCENERY.test(model) ? 'tree' : 'model');
     boxes.push({
       kind, model, x, z, w, d, h,
       solid: opts.solid !== false,
       color: opts.color || pal.wall,
       tile: opts.tile,
+      rot: opts.rot,
     });
     return boxes[boxes.length - 1];
   }
   const bld = (model, x, z, h, opts = {}) => put(model, x, z, h, opts);
   const deco = (model, x, z, h, opts = {}) => put(model, x, z, h, { solid: false, ...opts });
   const prop = (model, x, z, h, opts = {}) => put(model, x, z, h, { solid: true, ...opts });
-
-  // 地面路徑 / 廣場
-  paths.push({ x: 0, z: 0, r: style.clearR, color: pal.plaza });
 
   // 外圍圍欄 / 牆（在出口留開口）
   function edge(x1, z1, x2, z2, gapAt) {
@@ -169,6 +177,17 @@ export function buildMap(weight) {
     if (gapAt === undefined) { seg(0, len); return; }
     seg(0, gapAt - gapHalf); seg(gapAt + gapHalf, len);
   }
+  // 內部隔間牆 / 矮圍欄
+  function wallSeg(x1, z1, x2, z2, h, tile, model = style.wallModel) {
+    const horizontal = Math.abs(x2 - x1) >= Math.abs(z2 - z1);
+    boxes.push({
+      kind: 'wall', model, x: (x1 + x2) / 2, z: (z1 + z2) / 2,
+      w: horizontal ? Math.abs(x2 - x1) : 0.6,
+      d: horizontal ? 0.6 : Math.abs(z2 - z1),
+      h, color: pal.wall, solid: true, tile,
+    });
+  }
+
   edge(-H, H, H, H);                 // 南邊 z=H
   edge(-H, -H, -H, H);               // 西邊 x=-H
   edge(H, -H, H, H, S / 2);          // 東邊開口 z=0
@@ -180,178 +199,164 @@ export function buildMap(weight) {
   }
 
   if (def.theme === 'stalls') {
-    // ---------- 小鎮市集（60×60）：中央廣場、南北各一排密集攤位、後排屋舍 ----------
-    paths.push({ x: 0, z: -17.5, w: 5.6, d: 25, color: pal.path }); // 往北出口
-    paths.push({ x: 17, z: 0, w: 26, d: 5.6, color: pal.path });    // 往東出口
-    const stallXs = [-20.6, -15.6, -10.6, -5.6, 5.6, 10.6, 15.6, 20.6];
-    const marketCols = ['red', 'green', 'blue', 'yellow'];
-    let mi = 0;
-    for (const z of [-13.6, 13.6]) {
-      for (const x of stallXs) {
-        put('building_market_' + marketCols[(mi + (r() < 0.5 ? 1 : 0)) % 4], x, z, 2.6, { color: '#e57373' });
-        mi++;
-      }
-    }
-    // 北側後排
-    bld('building_tavern_red', -21.4, -22.6, 5.6);
-    bld('building_blacksmith_yellow', -15.7, -22.4, 4.2);
-    bld('building_home_B_green', -9.5, -22.2, 4.4);
-    bld('building_church_red', 9.5, -22.6, 6.4);
-    bld('building_home_A_blue', 15.2, -22.2, 4.2);
-    bld('building_tower_A_yellow', 21.2, -22.6, 7.5);
-    // 南側後排
-    bld('building_windmill_blue', -21.8, 22.4, 6.8);
-    bld('building_home_A_green', -15.6, 22.2, 4.2);
-    bld('building_well_red', -10.8, 21.9, 2.3);
-    bld('building_home_B_yellow', -6.2, 22.3, 4.4);
-    bld('building_home_A_red', 6.2, 22.2, 4.2);
-    bld('building_home_B_green', 11.2, 22.3, 4.4);
-    bld('building_tavern_blue', 17.2, 22.5, 5.4);
-    bld('building_blacksmith_red', 23.0, 22.3, 4.2);
-    // 旗幟
-    for (const [x, z] of [[-3.6, -25.8], [3.6, -25.8], [25.8, -3.6], [25.8, 3.6]]) deco('flag_yellow', x, z, 3.2, { color: '#fbc02d' });
-    // 攤位旁小物
-    for (const [m, x, z, h] of [
-      ['barrel', -23.9, -13.6, 1.15], ['barrel', 23.9, 13.6, 1.15],
-      ['crate_A_big', -23.9, 13.6, 1.1], ['crate_B_big', 23.9, -13.6, 1.1],
-      ['crate_A_big', -18.3, -19.2, 1.1], ['crate_open', -14.2, -19.4, 0.9],
-      ['crate_long_A', -14.5, 19.6, 0.9], ['crate_open', 21.0, 19.2, 0.9],
-      ['sack', 12.1, -19.3, 0.7], ['sack', -12.0, 19.5, 0.7],
-      ['resource_lumber', 10.2, 19.6, 0.8], ['resource_lumber', -23.2, 19.5, 0.8],
-      ['wheelbarrow', -12.0, -19.5, 0.8], ['pallet', 13.4, 19.4, 0.35],
-      ['crate_B_big', 4.2, 19.6, 1.0],
-    ]) prop(m, x, z, h);
+    // ---------- 郊區街區（60×60）：中央公園、南北住宅、街上停放汽車 ----------
+    paths.push({ x: 0, z: 0, r: style.clearR + 0.5, color: pal.plaza });
+    paths.push({ x: 0, z: -19, w: 6.5, d: 22, color: pal.path });
+    paths.push({ x: 19, z: 0, w: 22, d: 6.5, color: pal.path });
+    // 北側住宅（面向南）
+    const northHouses = [
+      ['building_type_b', -24.0, 4.4], ['building_type_f', -16.5, 4.4], ['building_type_n', -9.2, 4.2],
+      ['building_type_d', 9.5, 4.4], ['building_type_s', 16.8, 4.2], ['building_type_t', 23.6, 4.4],
+    ];
+    for (const [m, x, h] of northHouses) bld(m, x, -23, h, { rot: 0 });
+    // 南側住宅（面向北）
+    const southHouses = [
+      ['building_type_n', -24.2, 4.2], ['building_type_b', -16.9, 4.4], ['building_type_t', -9.5, 4.4],
+      ['building_type_f', 9.6, 4.4], ['building_type_s', 16.8, 4.2], ['building_type_d', 23.5, 4.4],
+    ];
+    for (const [m, x, h] of southHouses) bld(m, x, 23, h, { rot: R_N });
+    // 西側住宅（面向東）
+    bld('building_type_t', -24.2, -11, 4.4, { rot: R_E });
+    bld('building_type_s', -24.2, 11, 4.2, { rot: R_E });
+    // 院子矮圍欄
+    wallSeg(-27.5, -19.5, -21.0, -19.5, 0.9, 1.8, 'fence_1x3');
+    wallSeg(14.0, -19.5, 19.5, -19.5, 0.9, 1.8, 'fence_1x3');
+    wallSeg(-19.5, 19.5, -13.5, 19.5, 0.9, 1.8, 'fence_1x3');
+    wallSeg(7.0, 19.5, 12.4, 19.5, 0.9, 1.8, 'fence_1x3');
+    // 停放汽車與路障
+    prop('sedan', -2.65, -13.5, 1.9, { rot: 0 });
+    prop('taxi', 2.65, -10.5, 2.05, { rot: 0 });
+    prop('delivery', 2.65, -23.5, 2.35, { rot: 0 });
+    prop('van', -2.65, -24.5, 2.1, { rot: 0 });
+    prop('police', 13.5, 2.65, 1.95, { rot: R_E });
+    prop('hatchback_sports', 20.5, -2.65, 1.7, { rot: R_E });
+    prop('truck', 25.0, 2.65, 2.2, { rot: R_E });
+    prop('suv', 15.2, -2.65, 2.0, { rot: R_E });
+    for (const [x, z] of [[-3.2, -16.5], [3.2, -14.2], [16.2, 3.2], [-3.2, -27.0]]) deco('cone', x, z, 0.95);
+    // 公園花盆與樹木
+    for (const [x, z] of [[-7.5, -7.5], [7.5, -7.5], [-7.5, 7.5], [7.5, 7.5]]) deco('planter', x, z, 0.8);
+    for (const [x, z] of [[-13.5, -14.5], [13.5, -14.5], [-13.5, 14.5], [13.5, 14.5]]) deco('tree_large', x, z, 5.0);
+    deco('tree_large', 24.5, -14, 4.6);
+    deco('tree_large', 24.5, 14, 4.6);
+    for (const [x, z] of [[6.8, 9.0], [-6.8, -9.0], [9.0, -6.8], [-9.0, 6.8]]) deco('tree_small', x, z, 3.4);
+    deco('tile_tree', -24.5, 0, 4.0);
+    deco('tile_tree', 23.8, 15.5, 4.2);
     // 外圍造景（不可碰撞）
     for (const [m, x, z, h] of [
-      ['tree_single_A', -24.5, -17.2, 5.4], ['tree_single_B', 24.6, -17.2, 5.4],
-      ['tree_single_A', 24.5, 17.4, 5.6], ['tree_single_B', -24.6, 17.4, 5.4],
-      ['tree_single_A', -33, -20, 6.5], ['tree_single_B', 34, -18, 6.2], ['tree_single_A', -34, 16, 7.0],
-      ['tree_single_B', 33, 20, 6.6], ['tree_single_A', -12, -35, 7.0], ['tree_single_B', 12, -35, 6.6],
-      ['tree_single_A', -35, 35, 7.5], ['tree_single_B', 35, 34, 7.5],
-      ['trees_A_large', -36, 2, 8.5], ['trees_B_large', 36, 34, 8.5],
-      ['hills_A_trees', 36, -36, 9.0], ['hills_A_trees', -37, -37, 9.0],
-      ['mountain_A_grass_trees', 43, -30, 13], ['mountain_B_grass_trees', -43, 32, 14],
+      ['tree_large', -34, -22, 7], ['tree_large', 34, -22, 7], ['tree_large', -34, 22, 7], ['tree_large', 34, 22, 7],
+      ['tree_large', -10, -36, 7], ['tree_large', 12, -36, 7], ['tile_tree', -36, -10, 6], ['tile_tree', 36, 10, 6],
+      ['ground_hills', -32, -35, 3.5], ['ground_hills', 32, 35, 3.5], ['ground_hills', 37, -34, 3.5],
+      ['rocks_large', 33, 0, 1.5], ['rocks_large', -36, 4, 1.5], ['rocks_small', 6, -35, 1.3],
     ]) deco(m, x, z, h);
   } else if (def.theme === 'fair') {
-    // ---------- 城堡慶典（68×68）：西側城堡、南北密集攤位兩排、後排攤棚與屋舍 ----------
-    paths.push({ x: 0, z: -19.5, w: 5.8, d: 29, color: pal.path }); // 往北出口
-    paths.push({ x: 19.5, z: 0, w: 29, d: 5.8, color: pal.path });  // 往東出口
-    paths.push({ x: -13.5, z: 0, w: 16, d: 5.2, color: pal.path }); // 往城堡
-    const stallXs = [-21.4, -16.4, -11.4, -6.4, 6.4, 11.4, 16.4, 21.4];
-    const marketCols = ['red', 'green', 'blue', 'yellow'];
-    let mi = 0;
-    for (const z of [-12.8, -16.5, 12.8, 16.5]) {
-      for (const x of stallXs) {
-        put('building_market_' + marketCols[(mi + (r() < 0.5 ? 1 : 0)) % 4], x, z, 2.6, { color: '#ffb74d' });
-        mi++;
-      }
+    // ---------- 市中心慶典（68×68）：商業大樓與摩天大樓、中央廣場、攤傘與旗幟 ----------
+    paths.push({ x: 0, z: 0, r: style.clearR + 1.5, color: pal.plaza });
+    paths.push({ x: 0, z: -20.5, w: 7, d: 27, color: pal.path });
+    paths.push({ x: 20.5, z: 0, w: 27, d: 7, color: pal.path });
+    // 西北
+    bld('building_skyscraper_d', -27.5, -27.5, 17);
+    bld('building_j', -19.2, -27, 8);
+    bld('building_f', -8.2, -27, 9);
+    bld('building_l', -27.5, -18, 10, { rot: R_E });
+    bld('building_b', -25, -9, 8, { rot: R_E });
+    bld('building_c', -15.5, -15, 8);
+    // 東北
+    bld('building_skyscraper_c', 27.5, -27.5, 17);
+    bld('building_m', 20, -27, 12);
+    bld('building_i', 9.5, -27, 9);
+    bld('building_g', 27.5, -17, 9, { rot: R_W });
+    bld('building_e', 17, -17, 6, { rot: R_W });
+    bld('building_h', 25, -8, 8, { rot: R_W });
+    // 西南
+    bld('building_skyscraper_b', -28, 27.5, 16);
+    bld('building_k', -18.8, 27, 8, { rot: R_N });
+    bld('building_a', -8.0, 27.5, 9, { rot: R_N });
+    bld('building_n', -26, 18, 8, { rot: R_E });
+    bld('building_d', -15, 14, 8, { rot: R_E });
+    // 東南
+    bld('building_skyscraper_e', 27.5, 27.5, 15);
+    bld('building_l', 20, 27.5, 10, { rot: R_N });
+    bld('building_f', 9.5, 28, 9, { rot: R_N });
+    bld('building_c', 26, 17, 7, { rot: R_W });
+    bld('building_d', 16, 15, 8, { rot: R_W });
+    // 中央廣場：攤傘
+    const para = [[35, 'detail_parasol_a'], [60, 'detail_parasol_b'], [120, 'detail_parasol_a'], [145, 'detail_parasol_b'],
+      [215, 'detail_parasol_a'], [240, 'detail_parasol_b'], [300, 'detail_parasol_a'], [325, 'detail_parasol_b']];
+    for (const [deg, m] of para) {
+      const a = deg * Math.PI / 180;
+      deco(m, +(Math.cos(a) * 13.5).toFixed(2), +(Math.sin(a) * 13.5).toFixed(2), 2.7);
     }
-    // 城堡與城門塔
-    bld('building_castle_red', -21.5, 0, 11);
-    bld('building_tower_B_red', -21.5, 7.6, 8.2);
-    bld('building_tower_A_red', -21.5, -7.5, 7.8);
-    // 北側後排
-    bld('building_tavern_red', -25.6, -25.5, 5.8);
-    bld('building_windmill_yellow', -19.0, -25.6, 7.2);
-    bld('building_home_B_blue', -13.5, -25.2, 4.6);
-    bld('building_blacksmith_green', -8.2, -25.2, 4.2);
-    bld('tent', 7.2, -25.4, 4.2);
-    bld('tent', 12.6, -25.4, 4.2);
-    bld('tent', 18.0, -25.4, 4.2);
-    bld('building_church_green', 24.8, -25.2, 6.2);
-    // 南側後排
-    bld('building_home_A_green', -25.4, 25.2, 4.4);
-    bld('building_tavern_green', -19.8, 25.5, 5.4);
-    bld('building_archeryrange_red', -13.6, 25.4, 5.2);
-    bld('building_well_blue', -8.6, 25.0, 2.3);
-    bld('building_home_A_yellow', 7.2, 25.2, 4.4);
-    bld('building_home_B_red', 12.2, 25.3, 4.5);
-    bld('building_watermill_blue', 18.4, 25.2, 6.2);
-    bld('building_tavern_yellow', 25.2, 25.5, 5.4);
-    // 旗幟與攤棚旗
-    for (const x of [9, 16, 23]) {
-      deco('flag_blue', x, -3.6, 3.4, { color: '#1e88e5' });
-      deco('flag_yellow', x, 3.6, 3.4, { color: '#fdd835' });
-    }
-    for (const [x, z] of [[-3.8, -27.6], [3.8, -27.6], [27.6, -3.8], [27.6, 3.8]]) deco('flag_red', x, z, 3.4, { color: '#e53935' });
-    for (const [x, z] of [[4.8, -27.8], [9.6, -27.8], [14.9, -27.8], [20.3, -27.8], [4.8, -22.8], [9.4, -22.8], [14.8, -22.8], [20.2, -22.8]]) deco('flag_green', x, z, 3.6, { color: '#43a047' });
-    // 攤位旁小物與射箭場
-    for (const [m, x, z, h] of [
-      ['barrel', -24.7, -12.8, 1.15], ['barrel', 24.7, 16.5, 1.15], ['barrel', -24.7, 16.5, 1.15], ['barrel', 24.7, -12.8, 1.15],
-      ['crate_A_big', -24.7, 12.8, 1.1], ['crate_B_big', 24.7, -16.5, 1.1],
-      ['crate_long_B', -19.6, -22.4, 0.9], ['crate_open', -14.8, -22.5, 0.9],
-      ['sack', -8.8, -21.7, 0.7], ['sack', 28.4, 21.8, 0.7],
-      ['resource_lumber', 15.8, -22.6, 0.8], ['resource_lumber', -21.8, 21.6, 0.8],
-      ['wheelbarrow', 5.0, 21.8, 0.8], ['pallet', 16.0, 21.8, 0.35],
-      ['target', -15.6, 22.3, 1.5], ['target', -13.6, 22.4, 1.5], ['target', -11.6, 22.3, 1.5],
-      ['bucket_arrows', -17.3, 22.5, 0.9], ['weaponrack', -10.2, 22.3, 1.2],
-    ]) prop(m, x, z, h);
-    // 樹木與外圍造景
-    for (const [m, x, z, h] of [
-      ['tree_single_A', 29.2, -14, 5.6], ['tree_single_B', 29.2, -9, 5.4], ['tree_single_A', 29.2, 10, 5.6], ['tree_single_B', 29.2, 15, 5.4],
-      ['tree_single_B', -29.3, -13.5, 5.6], ['tree_single_A', -29.3, 13.5, 5.6],
-      ['tree_single_A', 29.2, 29.0, 5.8], ['tree_single_B', -29.2, -29.2, 5.8],
-      ['tree_single_A', -38, -18, 7.2], ['tree_single_B', 38, -20, 7.0], ['tree_single_A', -38, 18, 7.4],
-      ['tree_single_B', 38, 18, 7.0], ['tree_single_A', -14, -40, 7.8], ['tree_single_B', 14, -40, 7.4],
-      ['trees_A_large', -42, 0, 9.0], ['trees_B_large', 42, -42, 9.0], ['trees_A_large', 42, 42, 9.5],
-      ['hills_A_trees', -43, -43, 10], ['hills_A_trees', -43, 43, 10],
-      ['mountain_A_grass_trees', 48, -36, 14], ['mountain_B_grass_trees', -49, 37, 15], ['mountain_A_grass_trees', 49, 37, 14],
-    ]) deco(m, x, z, h);
-  } else {
-    // ---------- 古堡迷宮（54×54）：石牆隔間、城堡、塔樓、軍械庫 ----------
-    paths.push({ x: 0, z: -16.5, w: 5.8, d: 21, color: pal.path });  // 往北出口
-    paths.push({ x: 16.5, z: 0, w: 21, d: 5.8, color: pal.path });   // 往東出口
-    paths.push({ x: -12.5, z: 0, w: 15, d: 5.2, color: pal.path });  // 往西側
-    const wallH = 3.6;
-    const iwallX = (x1, x2, z) => put('wall_straight', (x1 + x2) / 2, z, wallH, { w: x2 - x1, d: 1.2, tile: 4.0 });
-    const iwallZ = (z1, z2, x) => put('wall_straight', x, (z1 + z2) / 2, wallH, { w: 1.2, d: z2 - z1, tile: 4.0 });
-    // 四個象限的隔間牆（轉角留門）
-    iwallZ(-23, -8.5, 5.2);  iwallX(10, 23, -5.2);   iwallX(5.8, 13.8, -12.6);   // NE
-    iwallZ(-23, -8.5, -5.2); iwallX(-23, -10, -5.2);                             // NW
-    iwallZ(8.5, 23, -5.2);   iwallX(-23, -10, 5.2);  iwallZ(5.8, 14.5, -13.4);   // SW
-    iwallZ(8.5, 23, 5.2);    iwallX(10, 23, 5.2);    iwallX(5.8, 15, 13.6);      // SE
-
-    // NE：北房軍營與塔樓、南房民房與水井
-    bld('building_barracks_yellow', 10.8, -19.2, 5.2);
-    bld('building_tower_B_red', 19.0, -18.6, 8.6);
-    bld('building_home_A_red', 19.8, -8.8, 4.2);
-    bld('building_well_green', 8.8, -10.6, 2.4);
-    // NW：城堡中庭
-    bld('building_castle_red', -15.0, -16.5, 10.5);
-    bld('building_tower_A_yellow', -21.8, -19.5, 7.8);
-    bld('building_blacksmith_green', -8.6, -20.2, 4.2);
-    // SW：西房教堂與水車坊、東房酒館與民房
-    bld('building_church_blue', -18.5, 11.0, 6.2);
-    bld('building_watermill_green', -18.5, 19.2, 5.8);
-    bld('building_tavern_blue', -9.9, 12.0, 5.2);
-    bld('building_home_B_red', -9.6, 18.0, 4.4);
-    // SE：北房風車與民房、南房塔樓與民房
-    bld('building_windmill_red', 11.0, 10.3, 6.8);
-    bld('building_home_A_blue', 17.2, 9.4, 4.4);
-    bld('building_well_yellow', 21.5, 9.0, 2.4);
-    bld('building_tower_A_green', 9.8, 18.6, 7.8);
-    bld('building_home_B_blue', 16.0, 18.8, 4.6);
-    // 旗幟與軍械
-    for (const [x, z] of [[-3.8, -24.4], [3.8, -24.4], [24.4, -3.8], [24.4, 3.8]]) deco('flag_blue', x, z, 3.2, { color: '#1e88e5' });
-    deco('ladder', 6.7, 18.4, 1.9);
-    for (const [m, x, z, h] of [
-      ['barrel', 22.6, -8.8, 1.15], ['barrel', 16.0, -11.2, 1.15], ['barrel', 22.3, -11.0, 1.15],
-      ['crate_A_big', 6.9, -20.5, 1.1], ['crate_B_big', 15.4, -21.8, 1.1], ['crate_open', 22.8, -20.5, 0.9],
-      ['weaponrack', 7.7, -15.6, 1.3], ['target', 15.6, -15.8, 1.5], ['bucket_arrows', 14.4, -16.6, 0.9],
-      ['barrel', -12.4, -12.2, 1.15], ['barrel', -17.8, -12.3, 1.15], ['crate_A_big', -10.8, -13.0, 1.1],
-      ['weaponrack', -12.6, -20.4, 1.3], ['crate_long_A', -19.6, -15.8, 0.9], ['sack', -21.7, -16.2, 0.7],
-      ['barrel', -6.5, 6.8, 1.15], ['barrel', -12.0, 15.4, 1.15], ['crate_B_big', -6.4, 20.6, 1.1],
-      ['crate_open', -15.4, 15.2, 0.9], ['sack', -21.8, 15.4, 0.7], ['resource_lumber', -19.6, 22.0, 0.8], ['crate_A_small', -17.3, 22.4, 0.7],
-      ['barrel', 6.6, 6.8, 1.15], ['barrel', 20.8, 13.2, 1.15], ['crate_A_big', 21.8, 16.6, 1.1],
-      ['crate_long_C', 13.2, 15.8, 0.9], ['resource_stone', 21.6, 20.6, 0.9], ['resource_stone', 12.0, 22.0, 0.9],
-      ['bucket_water', 11.4, 15.2, 0.8], ['pallet', 19.4, 15.6, 0.35],
-      ['bucket_empty', 7.8, 14.8, 0.7],
-    ]) prop(m, x, z, h);
+    // 慶典旗幟
+    for (const [x, z] of [[-4.8, -12], [4.8, -12], [-4.8, 12], [4.8, 12], [12, -4.8], [12, 4.8], [15, -4.8], [-4.8, -17], [4.8, -17], [4.8, -22], [-4.8, -22]]) deco('flag_banner_long', x, z, 4.8);
+    for (const [x, z] of [[12.5, 4.8], [12.5, -4.8]]) deco('flag_wide', x, z, 3.6);
+    for (const [x, z] of [[22, 4.8], [22, -4.8]]) deco('flag_pennant', x, z, 3.4);
+    // 樹木
+    for (const [x, z] of [[-8, -14.5], [8, -14.5], [-8, 14.5], [8, 14.5]]) deco('tree_large', x, z, 5.4);
+    for (const [x, z] of [[-14, 5.2], [13.8, 11.6], [-11.6, 13.4], [14.5, -6.0]]) deco('tree_small', x, z, 3.8);
+    // 街道汽車
+    prop('taxi', -2.6, -13, 2.05, { rot: 0 });
+    prop('suv_luxury', 2.6, -17, 2.0, { rot: 0 });
+    prop('police', -2.6, -22, 1.95, { rot: 0 });
+    prop('delivery', 2.6, -26, 2.35, { rot: 0 });
+    prop('sedan_sports', 13, 2.6, 1.75, { rot: R_E });
+    prop('truck', 19.5, -2.6, 2.15, { rot: R_E });
+    prop('van', 26, 2.6, 2.05, { rot: R_E });
+    prop('hatchback_sports', 27.5, -2.6, 1.65, { rot: R_E });
+    prop('race', -2.6, -29.5, 1.5, { rot: 0 });
+    for (const [x, z] of [[3.2, -15], [3.2, -16.2], [-3.2, -19], [15.2, 3.2], [-3.2, -24.5]]) deco('cone', x, z, 0.95);
     // 外圍造景
     for (const [m, x, z, h] of [
-      ['tree_single_A', -28, -20, 5.0], ['tree_single_B', 28, -22, 5.0], ['tree_single_A', -29, 8, 5.2],
-      ['tree_single_B', 29, 12, 5.0], ['tree_single_A', -29, 22, 5.2], ['tree_single_B', 29, 23, 5.2],
-      ['mountain_A_grass_trees', 37, -28, 11], ['mountain_B_grass_trees', -37, 28, 12], ['mountain_A_grass_trees', 36, 31, 11],
+      ['tree_large', -38, -24, 7.5], ['tree_large', 38, -24, 7.5], ['tree_large', -38, 24, 7.5], ['tree_large', 38, 24, 7.5],
+      ['tree_large', -12, -39, 7.5], ['tree_large', 12, -39, 7.5], ['tile_tree', -39, 0, 6], ['tile_tree', 0, 39, 6],
+      ['detail_tree', -33, 10, 3.2], ['detail_tree', 33, 10, 3.2], ['detail_tree', -33, -10, 3.2], ['detail_tree', 33, -10, 3.2],
+      ['ground_hills', 41, -41, 4], ['ground_hills', -41, 41, 4], ['ground_hills', 42, 42, 4],
+    ]) deco(m, x, z, h);
+  } else {
+    // ---------- 古堡防線（54×54）：城堡石牆迷宮、防禦塔、攻城武器與水晶 ----------
+    paths.push({ x: 0, z: 0, r: style.clearR + 0.5, color: pal.plaza });
+    paths.push({ x: 0, z: -18.25, w: 6.5, d: 17.5, color: pal.path });
+    paths.push({ x: 18.25, z: 0, w: 17.5, d: 6.5, color: pal.path });
+    // 四個象限的隔間牆（轉角留門）
+    wallSeg(-6.5, -26.6, -6.5, -17.5, 3.2, 3.0); wallSeg(-6.5, -12, -6.5, -6.5, 3.2, 3.0);
+    wallSeg(-26.6, -6.5, -17.5, -6.5, 3.2, 3.0); wallSeg(-12, -6.5, -6.5, -6.5, 3.2, 3.0);
+    wallSeg(6.5, -26.6, 6.5, -17.5, 3.2, 3.0); wallSeg(6.5, -12, 6.5, -6.5, 3.2, 3.0);
+    wallSeg(6.5, -6.5, 12, -6.5, 3.2, 3.0); wallSeg(17.5, -6.5, 26.6, -6.5, 3.2, 3.0);
+    wallSeg(-6.5, 6.5, -6.5, 12, 3.2, 3.0); wallSeg(-6.5, 17.5, -6.5, 26.6, 3.2, 3.0);
+    wallSeg(-26.6, 6.5, -17.5, 6.5, 3.2, 3.0); wallSeg(-12, 6.5, -6.5, 6.5, 3.2, 3.0);
+    wallSeg(6.5, 6.5, 6.5, 12, 3.2, 3.0); wallSeg(6.5, 17.5, 6.5, 26.6, 3.2, 3.0);
+    wallSeg(6.5, 6.5, 12, 6.5, 3.2, 3.0); wallSeg(17.5, 6.5, 26.6, 6.5, 3.2, 3.0);
+    // 西北：防禦塔與投石車
+    bld('tower_square_build_d', -18, -19, 7);
+    bld('weapon_turret', -10.5, -20, 1.8);
+    bld('siege_catapult', -20, -11, 2.6);
+    deco('detail_crystal_large', -9.5, -11, 1.5);
+    deco('detail_rocks', -14, -14.5, 1.2);
+    // 東北：圓塔與弩砲
+    bld('tower_round_build_f', 18, -19, 7.6);
+    bld('weapon_ballista', 10.5, -20, 1.7);
+    bld('siege_tower', 12.5, -12.5, 5);
+    bld('weapon_cannon', 20, -11, 1.9);
+    deco('detail_crystal', 20, -16, 1.3);
+    // 西南：防禦塔與弩車
+    bld('tower_square_build_e', -18, 19, 7);
+    bld('weapon_catapult', -10.5, 20, 1.9);
+    bld('siege_ballista', -20, 11, 2.4);
+    deco('detail_crystal_large', -9.5, 11, 1.5);
+    deco('detail_rocks', -14, 14.5, 1.2);
+    // 東南：圓塔與攻城投石機
+    bld('tower_round_build_d', 18, 19, 7.6);
+    bld('weapon_cannon', 10.5, 20, 1.9);
+    bld('siege_trebuchet', 20, 11, 3.6);
+    deco('detail_crystal', 20, 16, 1.3);
+    deco('detail_rocks_large', 12, 12, 1.4);
+    // 旗幟
+    for (const [x, z] of [[-4.6, -13], [4.6, -13], [-4.6, 13], [4.6, 13], [13, -4.6], [13, 4.6], [-13, -4.6], [-13, 4.6], [-4.6, -19], [4.6, -19], [19, -4.6], [19, 4.6]]) deco('flag_banner_long', x, z, 4.6);
+    // 外圍造景
+    for (const [m, x, z, h] of [
+      ['tree_large', -32, -18, 6.5], ['tree_large', 32, -18, 6.5], ['tree_large', -32, 18, 6.5], ['tree_large', 32, 18, 6.5],
+      ['tree_large', -12, -34, 7], ['tree_large', 12, -34, 7], ['tile_tree', -36, 0, 5.5], ['tile_tree', 36, 0, 5.5],
+      ['ground_hills', -35, -34, 3.5], ['ground_hills', 35, 34, 3.5], ['ground_hills', -35, 34, 3.5], ['ground_hills', 35, -34, 3.5],
+      ['rocks_large', 33, -8, 1.6], ['rocks_large', -33, 9, 1.6],
     ]) deco(m, x, z, h);
   }
 
@@ -361,7 +366,6 @@ export function buildMap(weight) {
     boxes, exits, paths,
   };
 }
-
 
 export function collide(x, z, radius, map) {
   const limit = map.size / 2 - radius - 0.8;

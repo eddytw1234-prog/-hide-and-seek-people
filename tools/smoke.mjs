@@ -73,7 +73,7 @@ A.send({ t: 'join', weight: 100 });
 await A.wait('room');
 B.send({ t: 'join', weight: 100 });
 const rA = await roomA;
-ok(rA.room.players.length === 2 && rA.room.name === '小鎮市集', `兩人進入房間 ${rA.room.name}`);
+ok(rA.room.players.length === 2 && rA.room.name === '郊區街區', `兩人進入房間 ${rA.room.name}`);
 
 // --- 開始對局 ---
 const startA = A.wait('started'), startB = B.wait('started');
@@ -296,9 +296,20 @@ A.send({ t: 'buy', itemId: 'armor', npcId: M0.id });
 await shopP;
 await sleep(150);
 ok(A.lastTick().self.armor === 1, 'Alice 穿上防彈衣');
-// Bob 傳到 Alice 右側射擊；先讓 Alice 移動到空曠位置
+// Bob 傳到 Alice 右側射擊；先等路線上的 NPC 走開，避免子彈打到 NPC
 tp(A, 0, 0); tp(B, 5, 0);
-await sleep(250);
+for (let i = 0; i < 40; i++) {
+  await sleep(250);
+  const t = B.lastTick();
+  const blocked = t.npcs.some(n => {
+    const u = Math.max(0, Math.min(1, n.x / 5));
+    return Math.abs(n.z) < 3.2 && u > -0.05 && u < 1.05;
+  });
+  if (!blocked) break;
+  tp(A, 0, 0); tp(B, 5, 0);
+}
+tp(A, 0, 0); tp(B, 5, 0);
+await sleep(120);
 const atkTick = B.lastTick();
 const aPos = atkTick.players.find(p => p.name === 'Alice');
 const armorNotice = A.wait('notice');

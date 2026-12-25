@@ -25,11 +25,15 @@ const ok = (c, label) => { console.log(c ? 'PASS' : 'FAIL', label); if (!c) fail
 await page.goto(BASE, { waitUntil: 'networkidle0' });
 await sleep(500);
 await page.screenshot({ path: `${SHOTS}/01-menu.png` });
+ok(await page.$eval('#loginStep', el => !el.classList.contains('hidden')), '先顯示輸入名字介面');
+ok(await page.$eval('#mapStep', el => el.classList.contains('hidden')), '選地圖介面在輸入名字前隱藏');
 
 // 報名
 await page.type('#nameInput', 'Tester' + Math.floor(Math.random() * 1e6));
 await page.click('#helloBtn');
 await sleep(500);
+ok(await page.$eval('#mapStep', el => !el.classList.contains('hidden')), '確認名字後顯示選地圖介面');
+ok(await page.$eval('#loginStep', el => el.classList.contains('hidden')), '確認名字後隱藏輸入名字介面');
 const coins = await page.$eval('#menuCoins', el => el.textContent);
 ok(Number(coins) >= 0, `主選單場外金幣：${coins}`);
 
@@ -50,7 +54,7 @@ await sleep(600);
 const lobbyVisible = await page.$eval('#lobby', el => !el.classList.contains('hidden'));
 ok(lobbyVisible, '進入大廳');
 const lobbyTitle = await page.$eval('#lobbyTitle', el => el.textContent);
-ok(lobbyTitle.includes('小鎮市集'), `大廳標題：${lobbyTitle}`);
+ok(lobbyTitle.includes('郊區街區'), `大廳標題：${lobbyTitle}`);
 await page.screenshot({ path: `${SHOTS}/03-lobby.png` });
 
 // 開始對局（單人測試）

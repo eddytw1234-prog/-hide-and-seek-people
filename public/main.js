@@ -38,6 +38,7 @@ let selfYawForFacing = 0;
 let clockLast = performance.now();
 
 const savedName = localStorage.getItem('hns_name') || '';
+const canvas = document.getElementById('game');
 
 // ============================================================
 // 音效與背景音樂
@@ -124,7 +125,7 @@ function send(obj) {
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}`);
   ws.onopen = () => {
-    if (savedName) { $('nameInput').value = savedName; doHello(); }
+    if (savedName && !$('nameInput').value) $('nameInput').value = savedName;
   };
   ws.onmessage = (e) => { try { handle(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   ws.onclose = () => {
@@ -163,6 +164,17 @@ function doHello() {
   send({ t: 'hello', name });
 }
 
+function showLoginStep() {
+  $('mapStep').classList.add('hidden');
+  $('loginStep').classList.remove('hidden');
+  $('menu').classList.remove('hidden');
+}
+function showMapStep() {
+  $('loginStep').classList.add('hidden');
+  $('mapStep').classList.remove('hidden');
+  $('menu').classList.remove('hidden');
+}
+
 let metaLoaded = false;
 function onMeta(msg) {
   if (metaLoaded && msg.coins > meta.coins) playSfx('coin', 0.5);
@@ -171,10 +183,14 @@ function onMeta(msg) {
   $('menuCoins').textContent = meta.coins;
   $('lobbyCoins').textContent = meta.coins;
   $('drawCoins').textContent = meta.coins;
-  $('helloStatus').textContent = '已報名：' + ($('nameInput').value.trim() || '');
+  const nm = $('nameInput').value.trim();
+  $('helloStatus').textContent = nm ? '已報名：' + nm : '';
+  $('playerName').textContent = nm;
   refreshOwnedUI();
   refreshMapCards();
   $('drawBtn').disabled = meta.coins < SH.DRAW_COST;
+  // 輸入名字並收到場外資料後，才顯示選擇地圖介面
+  if (!$('loginStep').classList.contains('hidden')) showMapStep();
 }
 
 function appOptionLabel(id) {
@@ -215,12 +231,12 @@ function refreshOwnedUI() {
   $('ownedList').textContent = ownedList;
 }
 
-const MAP_ICONS = { stalls: '🛒', fair: '🏰', expo: '🗝️' };
-const MAP_THEME_NAME = { stalls: '小鎮市集', fair: '城堡慶典', expo: '古堡迷宮' };
+const MAP_ICONS = { stalls: '🏘️', fair: '🏙️', expo: '🏰' };
+const MAP_THEME_NAME = { stalls: '郊區街區', fair: '市中心慶典', expo: '古堡防線' };
 const MAP_BG = {
-  stalls: 'linear-gradient(135deg,#7cb342,#d7c7a4)',
-  fair: 'linear-gradient(135deg,#ff8a65,#ffd54f)',
-  expo: 'linear-gradient(135deg,#455a64,#90a4ae)',
+  stalls: 'linear-gradient(135deg,#86b04a,#c9c2b0)',
+  fair: 'linear-gradient(135deg,#5c6b7a,#d6cbb2)',
+  expo: 'linear-gradient(135deg,#546e7a,#b3a98f)',
 };
 
 function refreshMapCards() {
@@ -255,6 +271,11 @@ function refreshMapCards() {
 
 $('helloBtn').addEventListener('click', doHello);
 $('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') doHello(); });
+$('changeNameBtn').addEventListener('click', () => {
+  if (roomInfo) { send({ t: 'leaveRoom' }); roomInfo = null; }
+  showLoginStep();
+  $('nameInput').focus();
+});
 
 $('openDrawBtn').addEventListener('click', () => {
   $('drawModal').classList.remove('hidden');
@@ -338,7 +359,7 @@ $('leaveRoomBtn').addEventListener('click', () => {
   setBgmPhase(false);
   roomInfo = null;
   $('lobby').classList.add('hidden');
-  $('menu').classList.remove('hidden');
+  showMapStep();
 });
 
 // ============================================================
@@ -402,7 +423,17 @@ function closeModals() {
     $('dialogModal').classList.add('hidden');
     $('shopModal').classList.add('hidden');
     $('clueModal').classList.add('hidden');
+    relockPointer();
   }
+}
+// 關閉面板後自動重新鎖定滑鼠，不必再點一次畫面
+function relockPointer() {
+  if (!inGame || !self || anyModalOpen()) return;
+  if (document.pointerLockElement === canvas) return;
+  try {
+    const p = canvas.requestPointerLock?.();
+    if (p && p.catch) p.catch(() => {});
+  } catch { /* 忽略，玩家可點畫面重新鎖定 */ }
 }
 function anyModalOpen() {
   return ['menu', 'drawModal', 'lobby', 'shopModal', 'dialogModal', 'clueModal', 'endModal']
@@ -443,7 +474,7 @@ $('closeEndBtn').addEventListener('click', () => {
     $('lobby').classList.remove('hidden');
     renderLobby();
   } else {
-    $('menu').classList.remove('hidden');
+    showMapStep();
   }
   $('hud').classList.add('hidden');
 });
@@ -543,20 +574,18 @@ function charModelName(app) {
   return COMMON_CHARS[(idx >= 0 ? idx : 0) % COMMON_CHARS.length];
 }
 const charUrl = (name) => `/assets/characters/${name}.glb`;
+const MAP_MODELS = {
+  suburban: ['building_type_b', 'building_type_d', 'building_type_f', 'building_type_n', 'building_type_s', 'building_type_t', 'fence_1x4', 'fence_1x3', 'planter'],
+  car: ['sedan', 'taxi', 'delivery', 'van', 'police', 'suv', 'hatchback_sports', 'truck', 'race', 'suv_luxury', 'sedan_sports', 'cone'],
+  commercial: ['building_a', 'building_b', 'building_c', 'building_d', 'building_e', 'building_f', 'building_g', 'building_h', 'building_i', 'building_j', 'building_k', 'building_l', 'building_m', 'building_n', 'building_skyscraper_a', 'building_skyscraper_b', 'building_skyscraper_c', 'building_skyscraper_d', 'building_skyscraper_e', 'detail_parasol_a', 'detail_parasol_b'],
+  castle: ['wall', 'siege_catapult', 'siege_trebuchet', 'siege_ballista', 'siege_tower', 'flag_banner_long', 'flag_wide', 'flag_pennant', 'tree_large', 'tree_small', 'rocks_large', 'rocks_small', 'ground_hills'],
+  defense: ['tower_square_build_d', 'tower_square_build_e', 'tower_round_build_d', 'tower_round_build_f', 'weapon_turret', 'weapon_ballista', 'weapon_cannon', 'weapon_catapult', 'detail_crystal_large', 'detail_crystal', 'detail_rocks_large', 'detail_rocks', 'detail_tree', 'tile_tree'],
+};
 const MAP_PATHS = {};
-for (const c of ['red', 'blue', 'green', 'yellow']) {
-  for (const b of ['market', 'tavern', 'home_A', 'home_B', 'blacksmith', 'church', 'castle', 'tower_A', 'tower_B', 'well', 'windmill', 'archeryrange', 'barracks', 'watermill']) {
-    MAP_PATHS[`building_${b}_${c}`] = `buildings/${c}/building_${b}_${c}`;
-  }
+for (const [pack, names] of Object.entries(MAP_MODELS)) {
+  for (const n of names) MAP_PATHS[n] = `${pack}/${n.replace(/_/g, '-')}`;
 }
-for (const n of ['wall_straight', 'fence_wood_straight', 'fence_stone_straight']) MAP_PATHS[n] = `buildings/neutral/${n}`;
-for (const n of ['tent', 'barrel', 'crate_A_big', 'crate_A_small', 'crate_B_big', 'crate_B_small', 'crate_long_A', 'crate_long_B', 'crate_long_C', 'crate_open', 'resource_lumber', 'resource_stone', 'sack', 'wheelbarrow', 'pallet', 'ladder', 'target', 'weaponrack', 'bucket_arrows', 'bucket_empty', 'bucket_water', 'flag_red', 'flag_blue', 'flag_green', 'flag_yellow']) {
-  MAP_PATHS[n] = `decoration/props/${n}`;
-}
-for (const n of ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_A_large', 'trees_B_medium', 'trees_B_large', 'hills_A_trees', 'mountain_A_grass_trees', 'mountain_B_grass_trees', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_E']) {
-  MAP_PATHS[n] = `decoration/nature/${n}`;
-}
-const mapUrl = (name) => `/assets/map/${MAP_PATHS[name]}.gltf`;
+const mapUrl = (name) => `/assets/map/${MAP_PATHS[name]}.glb`;
 
 let mapTemplates = new Map();
 function buildMapTemplates(names) {
@@ -579,10 +608,16 @@ function placeBoxModel(g, name, b) {
   const t = mapTemplates.get(name);
   if (!t || t.w <= 0 || t.d <= 0 || t.h <= 0) return false;
   let mw = t.w, md = t.d, rotY = 0;
-  if ((b.w >= b.d) !== (mw >= md)) { rotY = Math.PI / 2; const sw = mw; mw = md; md = sw; }
+  if (b.rot !== undefined) {
+    rotY = b.rot;
+    if (Math.abs(Math.sin(rotY)) > 0.7) { mw = t.d; md = t.w; }
+  } else if ((b.w >= b.d) !== (mw >= md)) {
+    rotY = Math.PI / 2; const sw = mw; mw = md; md = sw;
+  }
   const s = Math.min(b.w / mw, b.d / md, (b.h * 1.1) / t.h);
+  const cos = Math.cos(rotY), sin = Math.sin(rotY);
   const c = t.scene.clone(true);
-  c.position.set(b.x - (rotY ? t.cz : t.cx) * s, -t.minY * s, b.z - (rotY ? -t.cx : t.cz) * s);
+  c.position.set(b.x - (t.cx * cos + t.cz * sin) * s, -t.minY * s, b.z - (-t.cx * sin + t.cz * cos) * s);
   c.rotation.y = rotY + ((b.kind === 'tree' || b.kind === 'scenery') ? hash01(b.x, b.z) * Math.PI * 2 : 0);
   c.scale.setScalar(s);
   g.add(c);
@@ -668,19 +703,20 @@ function makeTextSprite(text, bg, fg = '#ffffff', size = 128) {
 function buildMapInto(mapData) {
   const g = mapGroup;
   const S = mapData.size;
-  // 地面
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(S, S), new THREE.MeshLambertMaterial({ color: mapData.ground }));
+  // 地面（比地圖大一圈，讓外圍造景有地面）
+  const GS = S + 36;
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(GS, GS), new THREE.MeshLambertMaterial({ color: mapData.ground }));
   ground.rotation.x = -Math.PI / 2;
   ground.position.y = 0;
   g.add(ground);
-  // 廣場與道路（貼在地面上的薄面）
-  for (const p of mapData.paths || []) {
+  // 廣場與道路（貼在地面上的薄面，依序微調高度避免重疊閃爍）
+  (mapData.paths || []).forEach((p, i) => {
     const geo = p.r ? new THREE.CircleGeometry(p.r, 44) : new THREE.PlaneGeometry(p.w, p.d);
     const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: p.color }));
     mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(p.x, 0.015, p.z);
+    mesh.position.set(p.x, 0.012 + i * 0.006, p.z);
     g.add(mesh);
-  }
+  });
   // 地面中央圓形起始區標記
   const ring = new THREE.Mesh(new THREE.RingGeometry(6.4, 6.8, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.03; g.add(ring);
@@ -1070,7 +1106,6 @@ function updateBeacons() {
 // ============================================================
 // 操作
 // ============================================================
-const canvas = $('game');
 
 canvas.addEventListener('click', () => {
   if (inGame && self && !anyModalOpen()) {
