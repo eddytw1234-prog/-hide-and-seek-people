@@ -371,10 +371,24 @@ function onDrawResult(msg) {
   $('drawBtn').disabled = true;
   $('drawResult').innerHTML = `
     <div class="draw-anim">
-      <div class="draw-wheel"></div>
-      <div class="sub" style="margin-top:8px">抽取中…</div>
+      <div class="draw-wheel-wrap">
+        <div class="draw-pointer"></div>
+        <div class="draw-wheel" id="drawWheel">
+          <span class="draw-wheel-label" style="transform:translate(-50%,-50%) rotate(9deg) translateY(-72px) rotate(-9deg);">SSR</span>
+          <span class="draw-wheel-label" style="transform:translate(-50%,-50%) rotate(34deg) translateY(-72px) rotate(-34deg);">SR</span>
+          <span class="draw-wheel-label" style="transform:translate(-50%,-50%) rotate(104deg) translateY(-72px) rotate(-104deg);">R</span>
+          <span class="draw-wheel-label" style="transform:translate(-50%,-50%) rotate(259deg) translateY(-72px) rotate(-259deg);">N</span>
+        </div>
+        <div class="draw-wheel-center"></div>
+      </div>
+      <div class="sub" style="margin-top:8px">轉盤抽取中…</div>
     </div>`;
-  setTimeout(() => showDrawResult(pendingDraw), 1600);
+  const wheel = $('drawWheel');
+  // 依等級停在對應區塊（指針在正上方）
+  const tierAngle = { SSR: 9, SR: 34, R: 104, N: 259 }[msg.tier] ?? 259;
+  const final = 1440 + (360 - tierAngle);
+  requestAnimationFrame(() => { wheel.style.transform = `rotate(${final}deg)`; });
+  setTimeout(() => showDrawResult(pendingDraw), 2400);
 }
 
 // ============================================================
@@ -650,7 +664,7 @@ const OUTFIT_CHARS = {
 };
 function charModelName(app) {
   if (app.type === 'outfit') return OUTFIT_CHARS[app.id] || 'character-knight';
-  const idx = SH.COMMON_APPEARANCES.indexOf(app);
+  const idx = SH.COMMON_APPEARANCES.findIndex(a => a.id === app.id);
   return COMMON_CHARS[(idx >= 0 ? idx : 0) % COMMON_CHARS.length];
 }
 const charUrl = (name) => `/assets/characters/${name}.glb`;
