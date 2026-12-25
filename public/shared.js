@@ -130,48 +130,33 @@ export function buildMap(weight) {
     boxes.push({ kind: 'gate', x: e.x, z: e.z, w: 0, d: 0, h: 0, color: '#ffd54f', solid: false, name: e.name });
   }
 
-  // 內部物件，用網格散佈，中央區域留空作起始區
-  const cell = def.theme === 'expo' ? 18 : def.theme === 'fair' ? 22 : 20;
-  const grid = Math.floor((S - 24) / cell);
-  const typesByTheme = {
-    stalls: ['stall', 'stall', 'stall', 'tree', 'bench', 'bin', 'lamp', 'tree'],
-    fair:   ['tent', 'stall', 'tent', 'stall', 'lamp', 'bin', 'tree', 'tent'],
-    expo:   ['booth', 'booth', 'booth', 'pillar', 'bench', 'display', 'booth', 'bin'],
-  };
-  const types = typesByTheme[def.theme];
-  const start = -H + 12 + cell / 2;
-  for (let gx = 0; gx < grid; gx++) {
-    for (let gz = 0; gz < grid; gz++) {
-      const x = start + gx * cell + (r() - 0.5) * cell * 0.4;
-      const z = start + gz * cell + (r() - 0.5) * cell * 0.4;
-      if (Math.hypot(x, z) < 14) continue;                       // 中央起始區
-      if (Math.abs(z) < 5 && Math.abs(x) > H - 16) continue;      // 東出口通道
-      if (Math.abs(x) < 5 && Math.abs(z) > H - 16) continue;      // 北出口通道
-      if (r() > 0.72) continue;
-      const kind = types[Math.floor(r() * types.length)];
-      const color = pal.stall[Math.floor(r() * pal.stall.length)];
-      const rot = r() > 0.5 ? 1 : 0; // 只轉 90 度，配合 AABB
-      if (kind === 'stall') {
-        const w = 4.2, d = 2.4;
-        boxes.push({ kind, x, z, w: rot ? d : w, d: rot ? w : d, h: 2.6, color, solid: true });
-      } else if (kind === 'tent') {
-        boxes.push({ kind, x, z, w: 5, d: 5, h: 3.2, color, solid: true });
-      } else if (kind === 'booth') {
-        const w = 4.6, d = 2.6;
-        boxes.push({ kind, x, z, w: rot ? d : w, d: rot ? w : d, h: 3, color, solid: true });
-      } else if (kind === 'tree') {
-        boxes.push({ kind, x, z, w: 1.0, d: 1.0, h: 4.2, color: '#558b2f', solid: true });
-      } else if (kind === 'lamp') {
-        boxes.push({ kind, x, z, w: 0.5, d: 0.5, h: 4.5, color: '#ffd54f', solid: true });
-      } else if (kind === 'bench') {
-        const w = 2.6, d = 1.0;
-        boxes.push({ kind, x, z, w: rot ? d : w, d: rot ? w : d, h: 0.9, color: '#8d6e63', solid: true });
-      } else if (kind === 'bin') {
-        boxes.push({ kind, x, z, w: 1.0, d: 1.0, h: 1.1, color: '#607d8b', solid: true });
-      } else if (kind === 'pillar') {
-        boxes.push({ kind, x, z, w: 1.6, d: 1.6, h: 4, color: '#eceff1', solid: true });
-      } else if (kind === 'display') {
-        boxes.push({ kind, x, z, w: 2.8, d: 1.2, h: 1.8, color, solid: true });
+  // 內部攤位：密集排成一排一排，排與排之間留通道
+  // 中央保留起始區，並留十字通道通往東出口與北出口
+  const row = {
+    stalls: { kind: 'stall', w: 4.6, d: 2.6, h: 2.6 },
+    fair:   { kind: 'tent',  w: 4.4, d: 4.4, h: 3.2 },
+    expo:   { kind: 'booth', w: 4.6, d: 2.6, h: 3 },
+  }[def.theme];
+  const aisle = 5.5;        // 通道寬度（玩家與 NPC 可通過）
+  const gapX = 0.35;        // 同排攤位間距（密集排列）
+  const margin = 6;         // 與外牆距離
+  const centerClear = 10.5; // 中央起始區淨空半徑
+  const pitchX = row.w + gapX;
+  const pitchZ = row.d + aisle;
+  function inCenter(x, z) {
+    const dx = Math.max(0, Math.abs(x) - row.w / 2);
+    const dz = Math.max(0, Math.abs(z) - row.d / 2);
+    return Math.hypot(dx, dz) < centerClear;
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; ; i++) {
+      const z = side * (aisle / 2 + row.d / 2 + i * pitchZ);
+      if (Math.abs(z) > H - margin - row.d / 2) break;
+      for (let x = -H + margin + row.w / 2; x <= H - margin - row.w / 2; x += pitchX) {
+        if (x + row.w / 2 > -aisle / 2 && x - row.w / 2 < aisle / 2) continue; // 北出口通道
+        if (inCenter(x, z)) continue;                                           // 中央起始區
+        const color = pal.stall[Math.floor(r() * pal.stall.length)];
+        boxes.push({ kind: row.kind, x, z, w: row.w, d: row.d, h: row.h, color, solid: true });
       }
     }
   }

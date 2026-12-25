@@ -33,6 +33,7 @@ let chars = new Map();      // key -> char object
 let tracers = [];           // {line, born}
 let beacons = new Map();    // npcId -> mesh
 let weaponGroup = null;
+let aimLine = null;
 let selfYawForFacing = 0;
 let clockLast = performance.now();
 
@@ -57,13 +58,11 @@ const SFX_FILES = {
   footstep_grass: [0, 1, 2, 3, 4].map(i => `/assets/audio/sfx/footstep_grass_${i}.ogg`),
   footstep_concrete: [0, 1, 2, 3, 4].map(i => `/assets/audio/sfx/footstep_concrete_${i}.ogg`),
 };
-const BGM_TRACKS = [
-  '/assets/audio/music/thin-ocarina.mp3',
-  '/assets/audio/music/full-ensemble.mp3',
-  '/assets/audio/music/deep-drums.mp3',
-];
+// 前 6 分鐘循環同一首，6 分鐘後換節奏較快的曲目
+const BGM_EARLY = '/assets/audio/music/thin-ocarina.mp3';
+const BGM_LATE = '/assets/audio/music/full-ensemble.mp3';
 let audioMuted = localStorage.getItem('hns_mute') === '1';
-let bgm = null, bgmIndex = 0;
+let bgm = null, bgmLate = false, gameElapsed = 0;
 function playSfx(name, vol = 0.7) {
   if (audioMuted) return;
   const file = SFX_FILES[name];
@@ -75,17 +74,23 @@ function playSfx(name, vol = 0.7) {
     a.play().catch(() => {});
   } catch { /* 忽略音效錯誤 */ }
 }
-function startBgm() {
-  if (audioMuted || bgm) return;
-  const a = new Audio(BGM_TRACKS[bgmIndex]);
+function playBgmTrack(late) {
+  if (bgm) { bgm.pause(); bgm = null; }
+  bgmLate = late;
+  const a = new Audio(late ? BGM_LATE : BGM_EARLY);
+  a.loop = true;
   a.volume = 0.3;
-  a.addEventListener('ended', () => {
-    bgm = null;
-    bgmIndex = (bgmIndex + 1) % BGM_TRACKS.length;
-    startBgm();
-  });
   bgm = a;
   a.play().catch(() => { bgm = null; });
+}
+function startBgm() {
+  if (audioMuted || bgm) return;
+  playBgmTrack(bgmLate);
+}
+function setBgmPhase(late) {
+  if (bgmLate === late) return;
+  bgmLate = late;
+  if (bgm) playBgmTrack(late);
 }
 function updateMuteBtn() {
   const b = document.getElementById('muteBtn');
@@ -329,6 +334,8 @@ $('spectatorCheck').addEventListener('change', (e) => send({ t: 'spectatorSettin
 $('startBtn').addEventListener('click', () => send({ t: 'start' }));
 $('leaveRoomBtn').addEventListener('click', () => {
   send({ t: 'leaveRoom' });
+  gameElapsed = 0;
+  setBgmPhase(false);
   roomInfo = null;
   $('lobby').classList.add('hidden');
   $('menu').classList.remove('hidden');
@@ -405,6 +412,8 @@ function anyModalOpen() {
 function onGameEnd(msg) {
   endOpen = true;
   inGame = false;
+  gameElapsed = 0;
+  setBgmPhase(false);
   self = null;
   document.exitPointerLock?.();
   $('hud').classList.add('hidden');
@@ -837,6 +846,8 @@ async function onStarted(msg) {
   endOpen = false;
   self = msg.self;
   gameMap = msg.map;
+  gameElapsed = 0;
+  setBgmPhase(false);
   local.x = self.x; local.z = self.z;
   local.yaw = self.ry + Math.PI;
   local.pitch = 0;
@@ -874,6 +885,13 @@ async function onStarted(msg) {
   tracers = [];
   beacons = new Map();
   buildMapInto(gameMap);
+  // 第三人稱射擊線
+  const aimGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  aimLine = new THREE.Line(aimGeo, new THREE.LineBasicMaterial({ color: '#ff5252', transparent: true, opacity: 0.9, depthTest: false }));
+  aimLine.frustumCulled = false;
+  aimLine.renderOrder = 10;
+  aimLine.visible = false;
+  scene.add(aimLine);
   scene.add(camera);
 
   // 第一人稱武器（Kenney weapon-shooter + 手臂）
@@ -1037,6 +1055,8 @@ function updateHudDynamic(msg) {
   prevInvisMs = s.invisMs;
   if (msg.time >= 360 && prevGameTime < 360) playSfx('countdown', 0.6);
   prevGameTime = msg.time;
+  gameElapsed = msg.time;
+  setBgmPhase(msg.time >= 360);
   const t = Math.max(0, Math.floor(msg.time));
   const mm = String(Math.floor(t / 60)).padStart(2, '0'), ss = String(t % 60).padStart(2, '0');
   $('hudTimer').textContent = `${mm}:${ss}`;
@@ -1230,20 +1250,34 @@ function frame(now) {
   }
 
   // --- 相機 ---
-  if (local.thirdPerson && alive) {
+  const third = local.thirdPerson && alive;
+  if (third) {
     const lookDir = new THREE.Vector3(-Math.sin(local.yaw) * Math.cos(local.pitch), Math.sin(local.pitch), -Math.cos(local.yaw) * Math.cos(local.pitch));
-    const origin = new THREE.Vector3(local.x + rightX * 0.45, 1.62, local.z + rightZ * 0.45);
+    // 正後方較高處，角色會位於準星正下方
+    const origin = new THREE.Vector3(local.x, 2.35, local.z);
     camera.position.copy(origin).addScaledVector(lookDir, -3.6);
-    if (camera.position.y < 0.3) camera.position.y = 0.3;
+    if (camera.position.y < 0.4) camera.position.y = 0.4;
     camera.rotation.set(local.pitch, local.yaw, 0);
     camera.rotation.order = 'YXZ';
+    // 第三人稱準星改為射擊線：由角色胸前沿瞄準方向延伸到牆或 40 單位
+    if (aimLine) {
+      const start = new THREE.Vector3(local.x, 1.45, local.z).addScaledVector(lookDir, 0.7);
+      const dist = rayMapDist(start, lookDir, 40);
+      const end = start.clone().addScaledVector(lookDir, dist);
+      const attr = aimLine.geometry.attributes.position;
+      attr.setXYZ(0, start.x, start.y, start.z);
+      attr.setXYZ(1, end.x, end.y, end.z);
+      attr.needsUpdate = true;
+      aimLine.visible = true;
+    }
   } else {
     camera.position.set(local.x, alive ? 1.6 : 1.6 + 1.2, local.z);
     camera.rotation.set(local.pitch, local.yaw, 0);
     camera.rotation.order = 'YXZ';
+    if (aimLine) aimLine.visible = false;
   }
-  if (weaponGroup) weaponGroup.visible = !(local.thirdPerson && alive) && alive;
-  $('crosshair').style.display = alive ? 'block' : 'none';
+  if (weaponGroup) weaponGroup.visible = !third && alive;
+  $('crosshair').style.display = alive && !third ? 'block' : 'none';
 
   // --- 角色更新 ---
   let promptText = '', promptNpc = null;
@@ -1339,6 +1373,29 @@ function frame(now) {
   }
 
   renderer.render(scene, camera);
+}
+
+// 射擊線用：對地圖物件做射線檢測，回傳最近牆面距離
+function rayMapDist(o, d, maxT) {
+  let best = maxT;
+  for (const b of gameMap.boxes) {
+    if (!b.solid) continue;
+    const min = [b.x - b.w / 2, 0, b.z - b.d / 2];
+    const max = [b.x + b.w / 2, b.h, b.z + b.d / 2];
+    let tmin = 0, tmax = best, ok = true;
+    for (let i = 0; i < 3; i++) {
+      const oi = i === 0 ? o.x : i === 1 ? o.y : o.z;
+      const di = i === 0 ? d.x : i === 1 ? d.y : d.z;
+      if (Math.abs(di) < 1e-8) { if (oi < min[i] || oi > max[i]) { ok = false; break; } continue; }
+      let t1 = (min[i] - oi) / di, t2 = (max[i] - oi) / di;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      if (t1 > tmin) tmin = t1;
+      if (t2 < tmax) tmax = t2;
+      if (tmin > tmax) { ok = false; break; }
+    }
+    if (ok && tmin > 0 && tmin < best) best = tmin;
+  }
+  return best;
 }
 
 function updateCharAnimation(g, speed, alive, now, dt, c) {

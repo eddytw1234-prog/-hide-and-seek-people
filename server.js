@@ -301,7 +301,7 @@ function startGame(room, starterConn) {
   // 扣入場費
   for (const p of room.players.values()) {
     p.left = false; p.out = false; p.alive = true;
-    p.ammo = Math.floor(n / 2) + 1;
+    p.ammo = n === 1 ? 20 : Math.floor(n / 2) + 1; // 單人測試局固定 20 發
     p.coins = 0; p.armor = 0; p.invisUntil = 0; p.kills = 0; p.deadAt = null;
     p.completed = 0; p.quests = {}; p.lastShot = 0;
     const m = getMeta(p.metaKey);

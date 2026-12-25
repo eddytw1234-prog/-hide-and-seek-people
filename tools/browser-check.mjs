@@ -64,7 +64,7 @@ const hudVisible = await page.$eval('#hud', el => !el.classList.contains('hidden
 ok(hudVisible, 'HUD 顯示');
 const ammo = await page.$eval('#hudAmmo', el => el.textContent);
 const timer = await page.$eval('#hudTimer', el => el.textContent);
-ok(ammo === '1', `單人初始子彈 ${ammo}（floor(1/2)+1=1）`);
+ok(ammo === '20', `單人測試初始子彈 ${ammo}（固定 20）`);
 ok(timer !== '00:00', `計時器：${timer}`);
 await page.screenshot({ path: `${SHOTS}/04-game.png` });
 
