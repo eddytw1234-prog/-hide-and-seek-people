@@ -374,7 +374,7 @@ function startGame(room, starterConn) {
     const qtype = i < 4 ? 'pair' : i < 6 ? 'station' : 'travel';
     const npc = {
       id: room.nextNpcId++, kind: 'quest', app: randomCommon(), x: spot.x, z: spot.z,
-      ry: Math.atan2(-spot.x, -spot.z), goal: null, speed: 0, runner: false,
+      ry: Math.atan2(-spot.x, -spot.z), goal: null, speed: 1.2 + Math.random() * 0.8, runner: false,
       fleeUntil: 0, marker: '?', leaving: false, wave: null, target: null, goalT: 0,
       questType: qtype, partnerNpcId: null, title: '任務 NPC',
     };
@@ -426,7 +426,7 @@ function pubPlayer(p) {
 function npcPub(n) {
   return {
     id: n.id, x: n.x, z: n.z, ry: n.ry, app: n.app, kind: n.kind, marker: n.marker,
-    flee: n.fleeUntil > Date.now(), leaving: n.leaving, moving: n.kind === 'copy' || n.leaving,
+    flee: n.fleeUntil > Date.now(), leaving: n.leaving, moving: n.kind === 'copy' || n.kind === 'quest' || n.leaving,
   };
 }
 function selfState(room, p) {
@@ -489,14 +489,19 @@ function handleShoot(room, p, msg) {
   broadcast(room, { t: 'shot', by: p.id, from: [o.x, o.y, o.z], to });
 
   if (hitType === 'npc') {
-    hitEnt.fleeUntil = now + 1000;
-    hitEnt.marker = '!';
-    broadcast(room, { t: 'npcFlee', id: hitEnt.id });
-    // 附近 NPC 也嚇到（半徑 7）
+    // 被擊中的 NPC 死亡（任務 NPC 與商人 NPC 亦同）
+    const dead = hitEnt;
+    room.npcs = room.npcs.filter(n => n !== dead);
+    for (const pl of room.players.values()) {
+      if (pl.quests) delete pl.quests[dead.id];
+    }
+    // 附近 NPC 驚嚇跑開 2 秒，頭上不出現「!」
     for (const npc of room.npcs) {
-      if (npc === hitEnt || npc.kind !== 'copy' || npc.leaving) continue;
-      if (Math.hypot(npc.x - hitEnt.x, npc.z - hitEnt.z) < 7) {
-        npc.fleeUntil = now + 1000; npc.marker = '!';
+      if (npc.kind === 'merchant' || npc.leaving) continue;
+      if (Math.hypot(npc.x - dead.x, npc.z - dead.z) < 8) {
+        npc.fleeUntil = now + 2000;
+        npc.fleeDir = null;
+        if (npc.kind === 'copy') npc.marker = '';
       }
     }
   } else if (hitType === 'player') {
@@ -663,12 +668,12 @@ setInterval(() => {
 
     // --- NPC AI ---
     for (const npc of room.npcs) {
-      if (npc.kind !== 'copy') {
-        if (npc.fleeUntil && now > npc.fleeUntil) { npc.fleeUntil = 0; npc.marker = ''; }
+      if (npc.kind !== 'copy' && npc.kind !== 'quest') {
+        if (npc.fleeUntil && now > npc.fleeUntil) { npc.fleeUntil = 0; }
         continue;
       }
-      // 離場波次觸發
-      if (!npc.leaving && npc.wave && elapsed >= 360 + (npc.wave - 1) * 60) {
+      // 離場波次觸發（僅一般複製 NPC）
+      if (npc.kind === 'copy' && !npc.leaving && npc.wave && elapsed >= 360 + (npc.wave - 1) * 60) {
         npc.leaving = true;
         npc.fleeUntil = 0; npc.marker = '';
         // 選最近的出口
@@ -688,7 +693,7 @@ setInterval(() => {
         continue;
       }
       const fleeing = npc.fleeUntil > now;
-      if (npc.fleeUntil && !fleeing) { npc.fleeUntil = 0; npc.marker = ''; }
+      if (npc.fleeUntil && !fleeing) { npc.fleeUntil = 0; if (npc.kind === 'copy') npc.marker = ''; }
       let speed = npc.speed;
       if (fleeing) {
         speed = 4.5;

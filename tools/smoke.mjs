@@ -174,21 +174,30 @@ const latestTick = B.lastTick();
 const liveTarget = latestTick.npcs.find(n => n.id === targetNpc.id);
 let dx = liveTarget.x - standPos.x, dy = 1.2 - 1.5, dz = liveTarget.z - standPos.z;
 const dl = Math.hypot(dx, dy, dz);
-const fleeP = A.wait('npcFlee', () => true, 1500).catch(() => null);
 B.send({ t: 'shoot', dx: dx / dl, dy: dy / dl, dz: dz / dl });
-const flee = await fleeP;
-const tickAfterShot = await B.wait('tick');
-const ammoAfterNpcShot = tickAfterShot.self.ammo;
+let deadGone = false, ammoAfterNpcShot = null, noBang = true;
+for (let i = 0; i < 20 && !deadGone; i++) {
+  const tk = await B.wait('tick', () => true, 1500);
+  ammoAfterNpcShot = tk.self.ammo;
+  deadGone = !tk.npcs.some(n => n.id === targetNpc.id);
+  if (tk.npcs.some(n => n.marker === '!')) noBang = false;
+}
 ok(ammoAfterNpcShot === 1, `射擊 NPC 只扣子彈（剩 ${ammoAfterNpcShot} 發）`);
-ok(!!flee, '擊中 NPC 觸發驚嚇（! 逃跑）事件');
+ok(deadGone, '擊中 NPC 後 NPC 死亡消失');
+ok(noBang, '驚嚇 NPC 頭上不出現「!」');
 
 // --- 任務：對談型（第 1、2 位）---
 const Q0 = qNpcs[0], Q1 = qNpcs[1], Q2 = qNpcs[2], Q3 = qNpcs[3];
 const Q4 = qNpcs[4], Q5 = qNpcs[5], Q6 = qNpcs[6], Q7 = qNpcs[7];
 function tp(c, x, z) { c.send({ t: 'move', x, z, ry: 0 }); }
 async function talk(c, npc) {
-  tp(c, npc.x + 1, npc.z);
+  // 任務 NPC 會走動，用最新 tick 的位置靠近
+  const live = (c.lastTick()?.npcs || []).find(n => n.id === npc.id) || npc;
+  tp(c, live.x + 0.8, live.z);
   await sleep(180);
+  const now2 = (c.lastTick()?.npcs || []).find(n => n.id === npc.id) || live;
+  tp(c, now2.x + 0.8, now2.z);
+  await sleep(60);
   const d = c.wait('dialog');
   c.send({ t: 'interact', npcId: npc.id });
   return await d;

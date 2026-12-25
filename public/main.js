@@ -1149,8 +1149,14 @@ function tryShoot() {
   if (self.ammo <= 0) { toast('沒有子彈了', 'warn'); return; }
   lastShotAt = now;
   playSfx('shoot', 0.6);
-  camera.updateMatrixWorld();
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  let dir;
+  if (local.thirdPerson && self.alive) {
+    // 第三人稱：水平射擊正前方
+    dir = new THREE.Vector3(-Math.sin(local.yaw), 0, -Math.cos(local.yaw));
+  } else {
+    camera.updateMatrixWorld();
+    dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  }
   send({ t: 'shoot', dx: dir.x, dy: dir.y, dz: dir.z });
   self.ammo--;
   $('hudAmmo').textContent = self.ammo;
@@ -1231,18 +1237,17 @@ function frame(now) {
   // --- 相機 ---
   const third = local.thirdPerson && alive;
   if (third) {
-    const lookDir = new THREE.Vector3(-Math.sin(local.yaw) * Math.cos(local.pitch), Math.sin(local.pitch), -Math.cos(local.yaw) * Math.cos(local.pitch));
-    // 正後方較高處，角色會位於準星正下方
-    const origin = new THREE.Vector3(local.x, 2.35, local.z);
-    camera.position.copy(origin).addScaledVector(lookDir, -3.6);
-    if (camera.position.y < 0.4) camera.position.y = 0.4;
+    const fwdX = -Math.sin(local.yaw), fwdZ = -Math.cos(local.yaw);
+    // 相機固定在玩家正後方，不隨俯仰或移動偏移
+    camera.position.set(local.x - fwdX * 3.6, 2.35, local.z - fwdZ * 3.6);
     camera.rotation.set(local.pitch, local.yaw, 0);
     camera.rotation.order = 'YXZ';
-    // 第三人稱準星改為射擊線：由角色胸前沿瞄準方向延伸到牆或 40 單位
+    // 第三人稱準星改為水平射擊線：由玩家前方胸高直線延伸到牆或 40 單位
     if (aimLine) {
-      const start = new THREE.Vector3(local.x, 1.45, local.z).addScaledVector(lookDir, 0.7);
-      const dist = rayMapDist(start, lookDir, 40);
-      const end = start.clone().addScaledVector(lookDir, dist);
+      const dirH = new THREE.Vector3(fwdX, 0, fwdZ);
+      const start = new THREE.Vector3(local.x + fwdX * 0.6, 1.45, local.z + fwdZ * 0.6);
+      const dist = rayMapDist(start, dirH, 40);
+      const end = start.clone().addScaledVector(dirH, dist);
       const attr = aimLine.geometry.attributes.position;
       attr.setXYZ(0, start.x, start.y, start.z);
       attr.setXYZ(1, end.x, end.y, end.z);
@@ -1317,8 +1322,8 @@ function frame(now) {
     // 頭頂圖示
     const q = g.userData.qSprite, bang = g.userData.bangSprite;
     if (c.kind === 'npc') {
-      q.visible = vis && c.marker === '?' && !c.flee;
-      bang.visible = vis && c.flee;
+      q.visible = vis && c.marker === '?';
+      bang.visible = false;
     } else { q.visible = false; bang.visible = false; }
     // 互動提示（僅任務/商人，靠最近）
     if (c.kind === 'npc' && alive && (c.npcKind === 'quest' || c.npcKind === 'merchant') && dist < 3.6) {
