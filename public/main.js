@@ -199,30 +199,64 @@ function appOptionLabel(id) {
   return a.type === 'outfit' ? `【${a.tier}】時裝：${a.name}` : a.name;
 }
 
-function fillAppSelect(sel, current) {
-  sel.innerHTML = '';
-  const r = document.createElement('option');
-  r.value = 'random'; r.textContent = '每局隨機常見外貌';
-  sel.appendChild(r);
-  // 時裝先列，再列常見外貌
+function fillAppSelect(container, current) {
+  container.innerHTML = '';
+  const picked = current && (current === 'random' || meta.owned.includes(current)) ? current : 'random';
+  container.dataset.value = picked;
+  const onPick = (id) => {
+    container.dataset.value = id;
+    container.querySelectorAll('.app-card').forEach(c => c.classList.toggle('picked', c.dataset.id === id));
+    if (container.id === 'defaultAppList') send({ t: 'setDefault', id });
+    if (container.id === 'lobbyAppList') send({ t: 'chooseAppearance', id });
+  };
+  const addCard = (id, label, app) => {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'app-card' + (id === picked ? ' picked' : '');
+    card.dataset.id = id;
+    const cv = document.createElement('canvas');
+    cv.width = 120; cv.height = 160;
+    cv.className = 'app-card-cv';
+    if (app) renderModelPreview(cv, app);
+    else drawRandomPreview(cv);
+    const name = document.createElement('div');
+    name.className = 'app-card-name';
+    name.textContent = label;
+    card.appendChild(cv);
+    card.appendChild(name);
+    card.addEventListener('click', () => onPick(id));
+    container.appendChild(card);
+  };
+  addCard('random', '隨機常見外貌', null);
   const owned = [...meta.owned].sort((a, b) => {
     const ta = SH.APPEARANCES[a]?.type === 'outfit' ? 0 : 1;
     const tb = SH.APPEARANCES[b]?.type === 'outfit' ? 0 : 1;
     return ta - tb || a.localeCompare(b);
   });
   for (const id of owned) {
-    if (!SH.APPEARANCES[id]) continue;
-    const o = document.createElement('option');
-    o.value = id; o.textContent = appOptionLabel(id);
-    sel.appendChild(o);
+    const a = SH.APPEARANCES[id];
+    if (!a) continue;
+    addCard(id, a.type === 'outfit' ? `【${a.tier}】${a.name}` : a.name, a);
   }
-  sel.value = current && (current === 'random' || meta.owned.includes(current)) ? current : 'random';
+}
+
+function drawRandomPreview(canvas) {
+  const g = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  g.clearRect(0, 0, W, H);
+  g.fillStyle = '#fffdf5'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#3b4a66';
+  g.font = 'bold 52px sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('?', W / 2, H / 2 - 8);
+  g.font = '14px sans-serif';
+  g.fillText('隨機', W / 2, H / 2 + 36);
 }
 
 function refreshOwnedUI() {
   const def = meta.defaultApp || 'random';
-  fillAppSelect($('defaultAppSelect'), def);
-  const lobbySel = $('lobbyAppSelect');
+  fillAppSelect($('defaultAppList'), def);
+  const lobbySel = $('lobbyAppList');
   const lobbyCurrent = roomInfo ? (roomInfo.players.find(p => p.id === myId)?.app) : def;
   fillAppSelect(lobbySel, lobbyCurrent);
   const ownedList = meta.owned.length
@@ -288,16 +322,20 @@ $('drawBtn').addEventListener('click', () => {
   $('drawResult').innerHTML = '<span class="sub">抽取中…</span>';
   send({ t: 'draw' });
 });
-$('defaultAppSelect').addEventListener('change', (e) => send({ t: 'setDefault', id: e.target.value }));
+// 選取由 fillAppSelect 內的卡片點擊處理
 
 function onDrawResult(msg) {
   playSfx('draw', 0.8);
   const p = msg.prize;
+  const app = (p && p.app) ? p.app : SH.appearanceOf(p.id);
   $('drawResult').innerHTML = `
     <div class="tier tier-${msg.tier}">${msg.tier}</div>
     <div>${p.name}</div>
-    <div class="sub" style="margin:4px 0 0">${msg.duplicate ? `重複獎品 → 轉換 ${msg.refund} 場外金幣` : '新獎品！已加入收藏'}</div>`;
+    <div class="sub" style="margin:4px 0 0">${msg.duplicate ? `重複獎品 → 轉換 ${msg.refund} 場外金幣` : '新獎品！已加入收藏'}</div>
+    <canvas id="drawPreviewCanvas" width="160" height="200" style="margin-top:10px;border-radius:8px;background:#fffdf5;"></canvas>`;
   $('drawCoins').textContent = msg.coins;
+  const cv = $('drawPreviewCanvas');
+  if (cv) renderModelPreview(cv, app);
 }
 
 // ============================================================
@@ -337,7 +375,7 @@ function renderLobby() {
     tbody.appendChild(tr);
   }
   const me = roomInfo.players.find(p => p.id === myId);
-  fillAppSelect($('lobbyAppSelect'), me ? me.app : 'random');
+  fillAppSelect($('lobbyAppList'), me ? me.app : 'random');
   $('spectatorCheck').checked = roomInfo.spectatorOn;
   $('spectatorCheck').disabled = !isOwner;
   $('startBtn').classList.toggle('hidden', !isOwner);
@@ -350,7 +388,7 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-$('lobbyAppSelect').addEventListener('change', (e) => send({ t: 'chooseAppearance', id: e.target.value }));
+// 選取由 fillAppSelect 內的卡片點擊處理
 $('spectatorCheck').addEventListener('change', (e) => send({ t: 'spectatorSetting', on: e.target.checked }));
 $('startBtn').addEventListener('click', () => send({ t: 'start' }));
 $('leaveRoomBtn').addEventListener('click', () => {
@@ -734,22 +772,6 @@ function buildMapInto(mapData) {
     if (b.solid && kind !== 'tree') addBox(g, w, h, d, x, h / 2, z, color);
   }
 
-  // 出口拱門與標示
-  for (const e of mapData.exits) {
-    const alongZ = Math.abs(e.x) > Math.abs(e.z) ? true : false; // 有沒有在東西邊？
-    const horizontal = Math.abs(e.z) > S / 2 - 1; // 北側出口 -> 門沿 x 方向
-    const half = e.half || 10;
-    const postA = horizontal ? [e.x - half, e.z] : [e.x, e.z - half];
-    const postB = horizontal ? [e.x + half, e.z] : [e.x, e.z + half];
-    addCyl(g, 0.2, 0.2, 4.6, postA[0], 2.3, postA[1], '#ffb300', 10);
-    addCyl(g, 0.2, 0.2, 4.6, postB[0], 2.3, postB[1], '#ffb300', 10);
-    if (horizontal) addBox(g, half * 2 + 0.5, 0.5, 0.5, e.x, 4.8, e.z, '#ffb300');
-    else addBox(g, 0.5, 0.5, half * 2 + 0.5, e.x, 4.8, e.z, '#ffb300');
-    const sign = makeTextSprite('出口 ' + e.name, '#000', '#ffd54f', 128);
-    sign.scale.set(3.6, 1.2, 1);
-    sign.position.set(e.x + (e.x > 0 ? -1.5 : 0), 5.8, e.z + (e.z < 0 ? 1.5 : 0));
-    g.add(sign);
-  }
 }
 
 // ============================================================
@@ -1356,6 +1378,39 @@ function frame(now) {
     tm.scale.set(s, 1, s);
   }
 
+  // 小地圖
+  const mmCanvas = $('minimap');
+  if (mmCanvas && gameMap) {
+    const mctx = mmCanvas.getContext('2d');
+    const S = gameMap.size;
+    const sc = mmCanvas.width / S;
+    mctx.clearRect(0, 0, mmCanvas.width, mmCanvas.height);
+    mctx.fillStyle = '#1c2433'; mctx.fillRect(0, 0, mmCanvas.width, mmCanvas.height);
+    mctx.fillStyle = 'rgba(180,190,210,0.45)';
+    for (const b of gameMap.boxes) {
+      if (!b.solid) continue;
+      const x = (b.x - b.w / 2 + S / 2) * sc;
+      const z = (b.z - b.d / 2 + S / 2) * sc;
+      mctx.fillRect(x, z, Math.max(1, b.w * sc), Math.max(1, b.d * sc));
+    }
+    if (self && self.quests) {
+      mctx.fillStyle = '#ffd54f';
+      for (const q of self.quests) {
+        if (q.target) {
+          const tx = (q.target.x + S / 2) * sc;
+          const tz = (q.target.z + S / 2) * sc;
+          mctx.beginPath(); mctx.arc(tx, tz, 3, 0, Math.PI * 2); mctx.fill();
+        }
+      }
+    }
+    mctx.fillStyle = '#3b82f6';
+    const sx = (local.x + S / 2) * sc;
+    const sz = (local.z + S / 2) * sc;
+    mctx.beginPath(); mctx.arc(sx, sz, 4, 0, Math.PI * 2); mctx.fill();
+    mctx.strokeStyle = '#ffffff'; mctx.lineWidth = 1.5;
+    mctx.beginPath(); mctx.arc(sx, sz, 4, 0, Math.PI * 2); mctx.stroke();
+  }
+
   renderer.render(scene, camera);
 }
 
@@ -1507,6 +1562,65 @@ function drawAppearanceCard(canvas, app, back) {
     }
   }
   g.restore();
+}
+
+// ============================================================
+// 3D 模型預覽（抽獎結果 / 角色選單）
+// ============================================================
+let previewRenderer = null, previewScene = null, previewCamera = null;
+function renderModelPreview(canvas, app) {
+  if (!app) { drawRandomPreview(canvas); return; }
+  // 先畫 2D 當底，3D 載入後再覆蓋
+  drawAppearanceCard(canvas, app, false);
+  try {
+    const name = charModelName(app);
+    const url = charUrl(name);
+    const doRender = () => {
+      const gltf = getGltf(url);
+      if (!gltf) return;
+      if (!previewRenderer) {
+        previewRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+        previewRenderer.setPixelRatio(1);
+        previewScene = new THREE.Scene();
+        previewScene.background = new THREE.Color(0xf5f0e1);
+        previewCamera = new THREE.PerspectiveCamera(35, 1, 0.1, 20);
+        previewCamera.position.set(0, 0.95, 3.3);
+        previewCamera.lookAt(0, 0.85, 0);
+        previewScene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 1.2));
+        const d = new THREE.DirectionalLight(0xffffff, 1.3); d.position.set(2, 4, 3); previewScene.add(d);
+      }
+      previewRenderer.setSize(canvas.width, canvas.height, false);
+      previewCamera.aspect = canvas.width / canvas.height;
+      previewCamera.updateProjectionMatrix();
+      const old = previewScene.getObjectByName('previewModel');
+      if (old) { previewScene.remove(old); disposeGroup(old); }
+      const model = cloneSkinned(gltf.scene);
+      model.name = 'previewModel';
+      model.traverse(o => { if (o.isMesh) { o.material = Array.isArray(o.material) ? o.material.map(m => cloneMat(m)) : cloneMat(o.material); } });
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3(); box.getSize(size);
+      const scale = 1.75 / Math.max(size.y, 0.001);
+      model.scale.setScalar(scale);
+      box.setFromObject(model);
+      const center = new THREE.Vector3(); box.getCenter(center);
+      model.position.x -= center.x;
+      model.position.y -= box.min.y;
+      model.position.z -= center.z;
+      model.rotation.y = Math.PI * 0.18;
+      previewScene.add(model);
+      const mixer = new THREE.AnimationMixer(model);
+      const idle = gltf.animations.find(a => a.name === 'idle') || gltf.animations[0];
+      if (idle) { const act = mixer.clipAction(idle); act.play(); mixer.update(0.05); }
+      previewRenderer.render(previewScene, previewCamera);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(previewRenderer.domElement, 0, 0, canvas.width, canvas.height);
+    };
+    if (getGltf(url)) doRender();
+    else loadGLTF(url).then(doRender).catch(() => { /* 保留 2D 底圖 */ });
+  } catch {
+    /* 保留 2D 底圖 */
+  }
 }
 
 // ============================================================

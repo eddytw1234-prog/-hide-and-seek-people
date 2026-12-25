@@ -323,6 +323,8 @@ function startGame(room, starterConn) {
     } else p.appearanceId = p.choice;
   }
 
+  const randomCommon = () => SH.COMMON_APPEARANCES[Math.floor(Math.random() * SH.COMMON_APPEARANCES.length)].id;
+
   // 對應 NPC：每位玩家 8 個，複製該玩家開局外貌
   const ambient = [];
   for (const p of room.players.values()) {
@@ -330,6 +332,25 @@ function startGame(room, starterConn) {
       const pt = SH.randomOpenPoint(map, Math.random, 8);
       const npc = {
         id: room.nextNpcId++, kind: 'copy', app: p.appearanceId, x: pt.x, z: pt.z,
+        ry: Math.random() * Math.PI * 2, goal: SH.randomOpenPoint(map, Math.random, 8),
+        speed: Math.random() < 0.35 ? 3.4 + Math.random() * 0.6 : 1.4 + Math.random() * 0.8,
+        runner: false, fleeUntil: 0, marker: '', leaving: false, wave: null, target: null, goalT: 0,
+      };
+      npc.runner = npc.speed > 3;
+      room.npcs.push(npc);
+      ambient.push(npc);
+    }
+  }
+
+  // 玩家人數 < 5 時，額外新增 16 名 NPC（2 種裝扮，各 8 名）
+  if (n < 5) {
+    const extraApps = [randomCommon(), randomCommon()];
+    while (extraApps[1] === extraApps[0]) extraApps[1] = randomCommon();
+    for (let i = 0; i < 16; i++) {
+      const app = extraApps[i < 8 ? 0 : 1];
+      const pt = SH.randomOpenPoint(map, Math.random, 8);
+      const npc = {
+        id: room.nextNpcId++, kind: 'copy', app, x: pt.x, z: pt.z,
         ry: Math.random() * Math.PI * 2, goal: SH.randomOpenPoint(map, Math.random, 8),
         speed: Math.random() < 0.35 ? 3.4 + Math.random() * 0.6 : 1.4 + Math.random() * 0.8,
         runner: false, fleeUntil: 0, marker: '', leaving: false, wave: null, target: null, goalT: 0,
@@ -367,7 +388,6 @@ function startGame(room, starterConn) {
     const pt = SH.randomOpenPoint(map, Math.random, minCenter);
     spots.push(pt); return pt;
   }
-  const randomCommon = () => SH.COMMON_APPEARANCES[Math.floor(Math.random() * SH.COMMON_APPEARANCES.length)].id;
   const questNpcs = [];
   for (let i = 0; i < 8; i++) {
     const spot = pickSpot(20, 12);

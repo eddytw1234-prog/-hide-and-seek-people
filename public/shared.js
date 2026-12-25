@@ -193,11 +193,6 @@ export function buildMap(weight) {
   edge(H, -H, H, H, S / 2);          // 東邊開口 z=0
   edge(-H, -H, H, -H, S / 2);        // 北邊開口 x=0
 
-  // 出口標示
-  for (const e of exits) {
-    boxes.push({ kind: 'gate', x: e.x, z: e.z, w: 0, d: 0, h: 0, color: '#ffd54f', solid: false, name: e.name, half: e.half });
-  }
-
   if (def.theme === 'stalls') {
     // ---------- 郊區街區（60×60）：中央公園、南北住宅、街上停放汽車 ----------
     paths.push({ x: 0, z: 0, r: style.clearR + 0.5, color: pal.plaza });

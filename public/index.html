@@ -36,7 +36,7 @@
         <button id="openDrawBtn" class="ghost">抽獎盤（500 場外金幣）</button>
         <span class="spacer"></span>
         <span>預設外貌：</span>
-        <select id="defaultAppSelect"><option value="random">每局隨機常見外貌</option></select>
+        <div id="defaultAppList" class="app-list"></div>
       </div>
       <h3>選擇地圖</h3>
       <div id="mapCards" class="maps"></div>
@@ -85,7 +85,7 @@
     </table>
     <h3>選擇本局外貌</h3>
     <div class="row">
-      <select id="lobbyAppSelect"><option value="random">每局隨機常見外貌</option></select>
+      <div id="lobbyAppList" class="app-list"></div>
       <span class="sub" style="margin:0">抽到的常見外貌與時裝可在這裡選用，並成為往後預設。</span>
     </div>
     <div class="row" style="margin-top: 16px;">
@@ -116,6 +116,7 @@
   </div>
   <div class="killfeed" id="killfeed"></div>
   <div id="crosshair"></div>
+  <canvas id="minimap" width="150" height="150"></canvas>
   <div class="box hidden" id="interactPrompt"></div>
   <div id="invisBanner" class="hidden"></div>
   <div id="spectatorBanner" class="hidden">旁觀中 — 不能開槍、買東西、做任務</div>

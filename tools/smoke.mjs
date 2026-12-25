@@ -79,18 +79,19 @@ ok(rA.room.players.length === 2 && rA.room.name === '郊區街區', `兩人進�
 const startA = A.wait('started'), startB = B.wait('started');
 A.send({ t: 'start' });
 const sA = await startA, sB = await startB;
-ok(sA.npcs.length === 2 * 8 + 8 + 4, `NPC 總數 = 人數×8 + 8 任務 + 4 商人 (${sA.npcs.length})`);
+ok(sA.npcs.length === 2 * 8 + 16 + 8 + 4, `NPC 總數 = 人數×8 + 16 額外 + 8 任務 + 4 商人 (${sA.npcs.length})`);
 ok(sA.self.ammo === Math.floor(2 / 2) + 1, `初始子彈 floor(2/2)+1 = ${sA.self.ammo}`);
 ok(sA.players.length === 2 && sB.players.length === 2, '兩位玩家都收到開局');
 const questNpcs = sA.npcs.filter(n => n.kind === 'quest');
 const merchants = sA.npcs.filter(n => n.kind === 'merchant');
 const copyNpcs = sA.npcs.filter(n => n.kind === 'copy');
-ok(questNpcs.length === 8 && merchants.length === 4 && copyNpcs.length === 16, '任務 8、商人 4、複製 NPC 16');
+ok(questNpcs.length === 8 && merchants.length === 4 && copyNpcs.length === 32, '任務 8、商人 4、複製 NPC 32');
 ok(questNpcs.every(n => n.marker === '?') && merchants.every(n => n.marker === ''), '任務 NPC 頭上有 ?');
 
 // --- 對應 NPC 外貌複製玩家 ---
 const apps = new Set(sA.players.map(p => p.app));
-const copyAppsOk = copyNpcs.every(n => apps.has(n.app)) && [...apps].every(app => copyNpcs.filter(n => n.app === app).length === 8);
+const playerCopyNpcs = copyNpcs.filter(n => apps.has(n.app));
+const copyAppsOk = playerCopyNpcs.length === 2 * 8 && [...apps].every(app => playerCopyNpcs.filter(n => n.app === app).length === 8);
 ok(copyAppsOk, '每位玩家各有 8 個相同外貌的 NPC');
 
 // --- 移動 ---
@@ -345,7 +346,7 @@ await A.wait('room', m => m.room.state === 'lobby', 3000, true);
 const s3 = A.wait('started'), s3b = B.wait('started');
 A.send({ t: 'start' });
 const g3 = await s3; await s3b;
-ok(g3.npcs.length === 28, '第三局開始');
+ok(g3.npcs.length === 44, '第三局開始');
 // 中途離場：Alice 離場，房間剩 Bob，Bob 成為最後存活者
 A.send({ t: 'leaveRoom' });
 const end3 = await B.wait('gameEnd', () => true, 3000);
@@ -376,11 +377,11 @@ await roomB;
 const s5A = A.wait('started'), s5B = B.wait('started'), s5C = C.wait('started');
 B.send({ t: 'start' });
 const g5 = await s5A; await s5B; await s5C;
-ok(g5.npcs.filter(n => n.kind === 'copy').length === 24 && g5.self.ammo === Math.floor(3 / 2) + 1, `三人局：2 人→3 人 NPC=24、初始子彈 ${g5.self.ammo}`);
+ok(g5.npcs.filter(n => n.kind === 'copy').length === 40 && g5.self.ammo === Math.floor(3 / 2) + 1, `三人局：NPC=40、初始子彈 ${g5.self.ammo}`);
 A.send({ t: 'leaveRoom' });
 const tickAfterLeave = await B.wait('tick', m => m.players.length === 2, 2000);
 ok(tickAfterLeave.players.length === 2, '三人局 Alice 中途離場後剩 2 位玩家');
-ok(tickAfterLeave.npcs.filter(n => n.kind === 'copy').length === 25, `離場玩家角色轉為 NPC（24 + 1 = ${tickAfterLeave.npcs.filter(n => n.kind === 'copy').length}）`);
+ok(tickAfterLeave.npcs.filter(n => n.kind === 'copy').length === 41, `離場玩家角色轉為 NPC（40 + 1 = ${tickAfterLeave.npcs.filter(n => n.kind === 'copy').length}）`);
 // Bob 也離開，剩下 Charlie 獲勝
 const end5P = C.wait('gameEnd');
 B.send({ t: 'leaveRoom' });
