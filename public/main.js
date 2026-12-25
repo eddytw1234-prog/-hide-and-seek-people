@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { GLTFLoader } from '/three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from '/three/examples/jsm/utils/SkeletonUtils.js';
 import * as SH from '/shared.js';
 
 const $ = (id) => document.getElementById(id);
@@ -395,12 +397,155 @@ function initRenderer() {
 function disposeGroup(g) {
   if (!g) return;
   g.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
     if (o.material) {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
-      for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
+      for (const m of mats) {
+        if (m.userData.shared) continue;
+        if (m.map && !m.map.userData.shared) m.map.dispose();
+        m.dispose();
+      }
     }
   });
+}
+
+// ============================================================
+// 外部模型（Kenney Mini Characters、KayKit Medieval Hexagon Pack）
+// ============================================================
+const gltfLoader = new GLTFLoader();
+const gltfCache = new Map();   // url -> Promise<gltf>
+const gltfLoaded = new Map();  // url -> 已載入的 gltf
+function getGltf(url) { return gltfLoaded.get(url) || null; }
+function cloneMat(mat) {
+  const m = mat.clone();
+  m.userData.shared = false; // 這份材質屬於單一角色，可安全釋放
+  return m;
+}
+function loadGLTF(url) {
+  if (!gltfCache.has(url)) {
+    gltfCache.set(url, gltfLoader.loadAsync(url).then(g => {
+      g.scene.traverse(o => {
+        if (!o.isMesh) return;
+        if (o.geometry) o.geometry.userData.shared = true;
+        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        for (const m of mats) {
+          m.userData.shared = true;
+          if (m.map) m.map.userData.shared = true;
+        }
+      });
+      gltfLoaded.set(url, g);
+      return g;
+    }));
+  }
+  return gltfCache.get(url);
+}
+
+const CHAR_SCALE = 2.45;
+const COMMON_CHARS = [
+  'character-male-a', 'character-male-b', 'character-male-c', 'character-male-d', 'character-male-e', 'character-male-f', 'character-male-g',
+  'character-female-a', 'character-female-b', 'character-female-c', 'character-female-d', 'character-female-e', 'character-female-f',
+  'character-alien', 'character-knight', 'character-raider', 'character-robot', 'character-soldier', 'character-worker', 'character-zombie',
+];
+const OUTFIT_CHARS = {
+  o1: 'character-raider', o2: 'character-knight', o3: 'character-robot', o4: 'character-female-c',
+  o5: 'character-male-f', o6: 'character-knight', o7: 'character-male-d', o8: 'character-worker',
+};
+function charModelName(app) {
+  if (app.type === 'outfit') return OUTFIT_CHARS[app.id] || 'character-knight';
+  const idx = SH.COMMON_APPEARANCES.indexOf(app);
+  return COMMON_CHARS[idx >= 0 ? idx : 0];
+}
+const charUrl = (name) => `/assets/characters/${name}.glb`;
+const MAP_PATHS = {
+  building_market_red: 'buildings/red/building_market_red', building_market_blue: 'buildings/blue/building_market_blue',
+  building_market_green: 'buildings/green/building_market_green', building_market_yellow: 'buildings/yellow/building_market_yellow',
+  building_tavern_red: 'buildings/red/building_tavern_red', building_tavern_blue: 'buildings/blue/building_tavern_blue',
+  building_tavern_green: 'buildings/green/building_tavern_green', building_tavern_yellow: 'buildings/yellow/building_tavern_yellow',
+  building_home_A_red: 'buildings/red/building_home_A_red', building_home_A_blue: 'buildings/blue/building_home_A_blue',
+  building_home_B_red: 'buildings/red/building_home_B_red', building_home_B_blue: 'buildings/blue/building_home_B_blue',
+  building_home_A_green: 'buildings/green/building_home_A_green', building_home_A_yellow: 'buildings/yellow/building_home_A_yellow',
+  building_blacksmith_red: 'buildings/red/building_blacksmith_red', building_church_red: 'buildings/red/building_church_red',
+  wall_straight: 'buildings/neutral/wall_straight', fence_wood_straight: 'buildings/neutral/fence_wood_straight',
+  fence_stone_straight: 'buildings/neutral/fence_stone_straight',
+  tent: 'decoration/props/tent', barrel: 'decoration/props/barrel', crate_A_big: 'decoration/props/crate_A_big',
+  crate_long_A: 'decoration/props/crate_long_A', resource_lumber: 'decoration/props/resource_lumber',
+  resource_stone: 'decoration/props/resource_stone', flag_red: 'decoration/props/flag_red', flag_blue: 'decoration/props/flag_blue',
+  flag_green: 'decoration/props/flag_green', flag_yellow: 'decoration/props/flag_yellow', sack: 'decoration/props/sack',
+  wheelbarrow: 'decoration/props/wheelbarrow', pallet: 'decoration/props/pallet',
+  tree_single_A: 'decoration/nature/tree_single_A', tree_single_B: 'decoration/nature/tree_single_B',
+  trees_A_medium: 'decoration/nature/trees_A_medium', rock_single_A: 'decoration/nature/rock_single_A', rock_single_B: 'decoration/nature/rock_single_B',
+};
+const mapUrl = (name) => `/assets/map/${MAP_PATHS[name]}.gltf`;
+
+const MARKET_MODELS = ['building_market_red', 'building_market_green', 'building_market_blue', 'building_market_yellow'];
+const TAVERN_MODELS = ['building_tavern_red', 'building_tavern_blue', 'building_tavern_green', 'building_tavern_yellow'];
+const BOOTH_MODELS = ['building_market_red', 'building_market_green', 'building_market_blue', 'building_market_yellow',
+  'building_home_A_red', 'building_home_A_blue', 'building_home_B_red', 'building_home_B_blue', 'building_blacksmith_red', 'building_church_red'];
+const KIND_MODELS = {
+  stalls: { stall: MARKET_MODELS, tree: ['tree_single_A', 'tree_single_B'], bench: ['crate_long_A'], bin: ['barrel'], booth: BOOTH_MODELS.slice(4) },
+  fair: { stall: MARKET_MODELS, tent: TAVERN_MODELS, booth: MARKET_MODELS, tree: ['tree_single_A', 'tree_single_B'], bench: ['crate_long_A'], bin: ['barrel'] },
+  expo: { booth: BOOTH_MODELS, tree: ['tree_single_A'], bench: ['crate_long_A'], bin: ['barrel'], stall: MARKET_MODELS },
+};
+const MAP_USAGE = {
+  stalls: ['fence_wood_straight', ...MARKET_MODELS, 'building_home_A_red', 'building_home_A_blue', 'building_home_B_red', 'building_home_B_blue', 'tree_single_A', 'tree_single_B', 'crate_long_A', 'barrel', 'flag_red', 'flag_blue'],
+  fair: ['fence_wood_straight', ...MARKET_MODELS, ...TAVERN_MODELS, 'tree_single_A', 'tree_single_B', 'crate_long_A', 'barrel', 'flag_red', 'flag_yellow', 'flag_blue'],
+  expo: ['wall_straight', ...BOOTH_MODELS, 'crate_long_A', 'barrel', 'flag_red', 'flag_blue'],
+};
+let mapTemplates = new Map();
+function buildMapTemplates(theme) {
+  mapTemplates = new Map();
+  for (const name of MAP_USAGE[theme] || []) {
+    const gltf = getGltf(mapUrl(name));
+    if (!gltf) continue;
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const size = box.getSize(new THREE.Vector3());
+    gltf.scene.updateMatrixWorld(true);
+    mapTemplates.set(name, { scene: gltf.scene, w: size.x, h: size.y, d: size.z, minY: box.min.y, cx: (box.min.x + box.max.x) / 2, cz: (box.min.z + box.max.z) / 2 });
+    gltf.scene.traverse(o => { if (o.isMesh) o.frustumCulled = true; });
+  }
+}
+function hash01(x, z) {
+  const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+  return s - Math.floor(s);
+}
+function placeBoxModel(g, name, b) {
+  const t = mapTemplates.get(name);
+  if (!t || t.w <= 0 || t.d <= 0 || t.h <= 0) return false;
+  let mw = t.w, md = t.d, rotY = 0;
+  if ((b.w >= b.d) !== (mw >= md)) { rotY = Math.PI / 2; const sw = mw; mw = md; md = sw; }
+  let s = Math.min(b.w / mw, b.d / md) * 1.15;
+  s = Math.min(s, (b.h * 1.2) / t.h);
+  if (b.kind === 'tree') s = (b.h * 0.98) / t.h;
+  const c = t.scene.clone(true);
+  c.position.set(b.x - (rotY ? t.cz : t.cx) * s, -t.minY * s, b.z - (rotY ? -t.cx : t.cz) * s);
+  c.rotation.y = rotY + (b.kind === 'tree' ? hash01(b.x, b.z) * Math.PI * 2 : 0);
+  c.scale.setScalar(s);
+  g.add(c);
+  return true;
+}
+function placeWallBox(g, b, theme) {
+  const name = theme === 'expo' ? 'wall_straight' : 'fence_wood_straight';
+  const t = mapTemplates.get(name);
+  if (!t || t.h <= 0) return false;
+  const longX = b.w >= b.d;
+  const len = longX ? b.w : b.d, thick = longX ? b.d : b.w;
+  const modelLongX = t.w >= t.d;
+  const along = modelLongX ? t.w : t.d, across = modelLongX ? t.d : t.w;
+  const tiles = Math.max(1, Math.round(len / (theme === 'expo' ? 4.0 : 3.0)));
+  const tileLen = len / tiles;
+  for (let i = 0; i < tiles; i++) {
+    const off = -len / 2 + tileLen * (i + 0.5);
+    const wrap = new THREE.Group();
+    wrap.position.set(longX ? b.x + off : b.x, 0, longX ? b.z : b.z + off);
+    wrap.rotation.y = longX === modelLongX ? 0 : Math.PI / 2;
+    const c = t.scene.clone(true);
+    const sAlong = (tileLen * 1.02) / along, sY = b.h / t.h, sAcross = Math.min(thick / across, 2.5);
+    if (modelLongX) c.scale.set(sAlong, sY, sAcross); else c.scale.set(sAcross, sY, sAlong);
+    c.position.y = -t.minY * sY;
+    wrap.add(c);
+    g.add(wrap);
+  }
+  return true;
 }
 
 function disposeWorld() {
@@ -471,8 +616,16 @@ function buildMapInto(mapData) {
     if (b.kind === 'gate' || !b.solid) continue;
     const { x, z, w, d, h, color, kind } = b;
     if (kind === 'wall') {
+      if (placeWallBox(g, b, mapData.theme)) continue;
       addBox(g, w, h, d, x, h / 2, z, color);
-    } else if (kind === 'stall') {
+    } else if (kind !== 'lamp' && kind !== 'pillar' && kind !== 'display') {
+      const names = KIND_MODELS[mapData.theme]?.[kind];
+      if (names && names.length) {
+        const name = names[Math.floor(hash01(x, z) * names.length) % names.length];
+        if (placeBoxModel(g, name, b)) continue;
+      }
+    }
+    if (kind === 'stall') {
       const c = new THREE.Color(color);
       addBox(g, w, 1.05, d, x, 0.525, z, '#' + c.clone().multiplyScalar(0.72).getHexString());
       addBox(g, w + 0.5, 0.16, d + 0.5, x, h, z, color);
@@ -533,146 +686,119 @@ function buildMapInto(mapData) {
 }
 
 // ============================================================
-// 角色模型
+// 角色模型（Kenney Mini Characters：骨架 + 32 段動畫）
 // ============================================================
-function buildCharacter(app) {
-  const g = new THREE.Group();
+function addCharAttachments(root, app) {
   const newMat = (c, opts = {}) => new THREE.MeshLambertMaterial({ color: c, ...opts });
-  const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); g.add(mesh); return mesh; };
   const box = (w, h, d, c, opts) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), newMat(c, opts));
-  const sph = (r, c, opts) => new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), newMat(c, opts));
-  const cyl = (rt, rb, h, c, seg = 12) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), newMat(c));
+  const sph = (r, c) => new THREE.Mesh(new THREE.SphereGeometry(r, 16, 12), newMat(c));
+  const cyl = (rt, rb, h, c, seg = 14) => new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), newMat(c));
+  const add = (mesh, x, y, z) => { mesh.position.set(x, y, z); root.add(mesh); return mesh; };
 
-  // 腿（含鞋）
-  function makeLeg(x) {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, 0.8, 0);
-    const geo = new THREE.BoxGeometry(0.18, 0.8, 0.2); geo.translate(0, -0.4, 0);
-    pivot.add(new THREE.Mesh(geo, newMat(app.bottom)));
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.32), newMat(app.shoes));
-    shoe.position.set(0, -0.73, 0.06);
-    pivot.add(shoe);
-    g.add(pivot);
-    return pivot;
-  }
-  const legL = makeLeg(-0.13), legR = makeLeg(0.13);
-
-  // 軀幹
-  add(box(0.52, 0.66, 0.3, app.top), 0, 1.13, 0);
-  // 腰帶
-  add(box(0.54, 0.08, 0.32, app.shoes), 0, 0.84, 0);
-
-  // 手臂
-  function makeArm(x) {
-    const pivot = new THREE.Group();
-    pivot.position.set(x, 1.42, 0);
-    const geo = new THREE.BoxGeometry(0.15, 0.6, 0.17); geo.translate(0, -0.3, 0);
-    pivot.add(new THREE.Mesh(geo, newMat(app.top)));
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.16), newMat(app.skin));
-    hand.position.set(0, -0.63, 0);
-    pivot.add(hand);
-    g.add(pivot);
-    return pivot;
-  }
-  const armL = makeArm(-0.35), armR = makeArm(0.35);
-  armL.rotation.z = -0.06; armR.rotation.z = 0.06;
-
-  // 頭
-  add(sph(0.21, app.skin), 0, 1.68, 0);
-  // 頸
-  add(cyl(0.07, 0.08, 0.12, app.skin, 8), 0, 1.49, 0);
-
-  // 頭髮
-  const hc = app.hairColor;
-  if (app.hairStyle === 0) {
-    add(sph(0.225, hc), 0, 1.78, -0.01).scale.set(1, 0.75, 1.02);
-  } else if (app.hairStyle === 1) {
-    add(sph(0.225, hc), 0, 1.78, -0.01).scale.set(1, 0.78, 1.02);
-    add(box(0.42, 0.62, 0.2, hc), 0, 1.45, -0.12);
-  } else if (app.hairStyle === 2) {
-    add(sph(0.225, hc), 0, 1.79, -0.01).scale.set(1, 0.72, 1.02);
-    add(sph(0.12, hc), 0, 2.0, -0.06);
-  } else {
-    add(sph(0.225, hc), 0, 1.79, -0.01).scale.set(1, 0.7, 1.02);
-    add(new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.24, 8), newMat(hc)), -0.1, 1.99, 0);
-    add(new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 8), newMat(hc)), 0.09, 2.0, 0.02);
-    add(new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 8), newMat(hc)), 0, 1.99, -0.12);
-  }
-
-  // 配件
+  // 配件（角色原始尺寸：頭中心約 y=0.52、半徑 0.24）
   if (app.acc === 1) { // 帽子
-    add(cyl(0.225, 0.225, 0.13, '#c0392b', 16), 0, 1.88, 0);
-    add(box(0.32, 0.04, 0.22, '#c0392b'), 0, 1.84, 0.2);
-  } else if (app.acc === 2) { // 眼鏡
-    add(box(0.38, 0.055, 0.06, '#111111'), 0, 1.7, 0.18);
-    add(box(0.11, 0.1, 0.02, '#37474f'), -0.1, 1.7, 0.215);
-    add(box(0.11, 0.1, 0.02, '#37474f'), 0.1, 1.7, 0.215);
+    add(cyl(0.26, 0.26, 0.15, '#c0392b', 16), 0, 0.72, 0);
+    add(box(0.34, 0.04, 0.22, '#c0392b'), 0, 0.67, 0.22);
+  } else if (app.acc === 2) { // 眼鏡（Kenney 配件模型）
+    const aid = getGltf(charUrl('aid-glasses'));
+    if (aid) {
+      const gl = aid.scene.clone(true);
+      gl.position.set(0, 0.49, 0.12);
+      root.add(gl);
+    } else {
+      add(box(0.42, 0.055, 0.06, '#111111'), 0, 0.54, 0.22);
+    }
   } else if (app.acc === 3) { // 毛帽
-    add(sph(0.235, '#2980b9'), 0, 1.82, 0).scale.set(1, 0.82, 1);
-    add(sph(0.075, '#ecf0f1'), 0, 2.04, 0);
+    add(sph(0.26, '#2980b9'), 0, 0.7, 0).scale.set(1, 0.82, 1);
+    add(sph(0.075, '#ecf0f1'), 0, 0.87, 0);
   } else if (app.acc === 4) { // 髮帶
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.212, 0.035, 8, 20), newMat('#e84393'));
-    band.rotation.x = Math.PI / 2; add(band, 0, 1.78, 0);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.04, 8, 20), newMat('#e84393'));
+    band.rotation.x = Math.PI / 2; add(band, 0, 0.62, 0);
   }
 
   // 時裝附加
   const ex = app.extra;
   if (ex === 'cape') {
-    add(box(0.66, 0.98, 0.05, '#d63031'), 0, 1.0, -0.2);
-    add(box(0.5, 0.1, 0.06, '#ffd700'), 0, 1.47, -0.21);
+    add(box(0.46, 0.66, 0.04, '#d63031'), 0, 0.3, -0.17);
+    add(box(0.36, 0.07, 0.05, '#ffd700'), 0, 0.64, -0.18);
   } else if (ex === 'halo') {
     const hmat = new THREE.MeshLambertMaterial({ color: '#ffe066', emissive: '#ffc400', emissiveIntensity: 1 });
-    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.045, 10, 24), hmat);
-    halo.rotation.x = Math.PI / 2; add(halo, 0, 2.2, 0);
-  } else if (ex === 'robot') {
-    add(box(0.24, 0.16, 0.28, '#00cec9'), -0.39, 1.44, 0);
-    add(box(0.24, 0.16, 0.28, '#00cec9'), 0.39, 1.44, 0);
-    add(box(0.36, 0.1, 0.06, '#111111'), 0, 1.7, 0.19);
-    add(box(0.24, 0.22, 0.05, '#fdcb6e'), 0, 1.2, 0.16);
-    add(cyl(0.025, 0.025, 0.3, '#636e72', 6), 0, 2.02, 0);
-    add(sph(0.05, '#ff5252'), 0, 2.2, 0);
-    add(box(0.56, 0.72, 0.34, '#b2bec3'), 0, 1.12, 0);
+    const halo = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 10, 24), hmat);
+    halo.rotation.x = Math.PI / 2; add(halo, 0, 0.9, 0);
   } else if (ex === 'wings') {
     const wmat = new THREE.MeshLambertMaterial({ color: '#ffe0ef', side: THREE.DoubleSide });
-    const wl = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.7, 0.05), wmat);
-    wl.position.set(-0.48, 1.38, -0.2); wl.rotation.z = 0.55; g.add(wl);
-    const wr = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.7, 0.05), wmat);
-    wr.position.set(0.48, 1.38, -0.2); wr.rotation.z = -0.55; g.add(wr);
+    const wl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.04), wmat);
+    wl.position.set(-0.36, 0.42, -0.16); wl.rotation.z = 0.55; root.add(wl);
+    const wr = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.52, 0.04), wmat);
+    wr.position.set(0.36, 0.42, -0.16); wr.rotation.z = -0.55; root.add(wr);
   } else if (ex === 'bighat') {
-    add(cyl(0.34, 0.34, 0.36, '#2d3436', 16), 0, 2.08, 0);
-    add(cyl(0.5, 0.5, 0.05, '#2d3436', 20), 0, 1.89, 0);
-    add(cyl(0.345, 0.345, 0.1, '#e17055', 16), 0, 1.95, 0);
+    add(cyl(0.26, 0.26, 0.28, '#2d3436', 16), 0, 0.84, 0);
+    add(cyl(0.4, 0.4, 0.04, '#2d3436', 20), 0, 0.7, 0);
+    add(cyl(0.265, 0.265, 0.08, '#e17055', 16), 0, 0.74, 0);
   } else if (ex === 'crown') {
-    add(cyl(0.2, 0.22, 0.16, '#ffd700', 8), 0, 1.95, 0);
+    add(cyl(0.17, 0.18, 0.13, '#ffd700', 8), 0, 0.76, 0);
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2;
-      add(new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.14, 6), newMat('#ffd700')), Math.cos(a) * 0.18, 2.08, Math.sin(a) * 0.18);
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.12, 6), newMat('#ffd700')), Math.cos(a) * 0.15, 0.88, Math.sin(a) * 0.15);
     }
   } else if (ex === 'scarf') {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.07, 10, 18), newMat('#e74c3c'));
-    ring.rotation.x = Math.PI / 2; add(ring, 0, 1.47, 0);
-    add(box(0.17, 0.68, 0.07, '#e74c3c'), 0.12, 1.08, 0.19);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.055, 10, 18), newMat('#e74c3c'));
+    ring.rotation.x = Math.PI / 2; add(ring, 0, 0.39, 0);
+    add(box(0.13, 0.44, 0.055, '#e74c3c'), 0.1, 0.17, 0.15);
   } else if (ex === 'backpack') {
-    add(box(0.4, 0.54, 0.24, '#8b5a2b'), 0, 1.16, -0.28);
-    add(box(0.3, 0.2, 0.05, '#6d4c41'), 0, 1.08, -0.42);
-    add(box(0.06, 0.5, 0.05, '#5d4037'), -0.2, 1.25, 0.17);
-    add(box(0.06, 0.5, 0.05, '#5d4037'), 0.2, 1.25, 0.17);
-    add(box(0.34, 0.18, 0.2, '#a1887f'), 0, 1.5, -0.28);
+    add(box(0.3, 0.38, 0.16, '#8b5a2b'), 0, 0.36, -0.22);
+    add(box(0.2, 0.14, 0.05, '#6d4c41'), 0, 0.3, -0.31);
+    add(box(0.24, 0.12, 0.13, '#a1887f'), 0, 0.58, -0.22);
+  }
+}
+
+function buildFallbackCharacter(app) {
+  const g = new THREE.Group();
+  const m = (c) => new THREE.MeshLambertMaterial({ color: c });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 0.7, 4, 10), m(app.top)); body.position.y = 1.05; g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 12), m(app.skin)); head.position.y = 1.68; g.add(head);
+  const legs = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.6, 0.4), m(app.bottom)); legs.position.y = 0.3; g.add(legs);
+  return g;
+}
+
+function buildCharacter(app) {
+  const g = new THREE.Group();
+  const modelName = charModelName(app);
+  const gltf = getGltf(charUrl(modelName));
+  let model = null;
+  const actions = {};
+  let mixer = null;
+  if (gltf) {
+    model = cloneSkinned(gltf.scene);
+    model.traverse(o => {
+      if (o.isMesh) {
+        o.material = Array.isArray(o.material) ? o.material.map(mat => cloneMat(mat)) : cloneMat(o.material);
+      }
+    });
+    addCharAttachments(model, app);
+    model.scale.setScalar(CHAR_SCALE);
+    g.add(model);
+    mixer = new THREE.AnimationMixer(model);
+    for (const clip of gltf.animations) actions[clip.name] = mixer.clipAction(clip);
+    if (actions.idle) actions.idle.play();
+  } else {
+    model = buildFallbackCharacter(app);
+    g.add(model);
   }
 
   // 頭頂圖示（? 與 !）
   const qSprite = makeTextSprite('?', '#000', '#ffeb3b', 128);
   qSprite.scale.set(0.9, 0.9, 1);
-  qSprite.position.set(0, 2.55, 0);
+  qSprite.position.set(0, 2.4, 0);
   qSprite.visible = false;
   g.add(qSprite);
   const bangSprite = makeTextSprite('!', '#000', '#ff5252', 128);
   bangSprite.scale.set(0.85, 0.85, 1);
-  bangSprite.position.set(0, 2.55, 0);
+  bangSprite.position.set(0, 2.4, 0);
   bangSprite.visible = false;
   g.add(bangSprite);
 
-  g.userData = { limbs: { legL, legR, armL, armR }, qSprite, bangSprite, appId: app.id };
+  g.userData = { limbs: null, mixer, actions, qSprite, bangSprite, appId: app.id, model, animName: '' };
   return g;
 }
 
@@ -693,15 +819,28 @@ function setCharOpacity(group, alpha) {
 // ============================================================
 // 開局 / 世界建立
 // ============================================================
-function onStarted(msg) {
+async function onStarted(msg) {
   initRenderer();
   endOpen = false;
-  inGame = true;
   self = msg.self;
   gameMap = msg.map;
   local.x = self.x; local.z = self.z;
   local.yaw = self.ry + Math.PI;
   local.pitch = 0;
+
+  // 先載入這一局需要的模型（角色、商人、地圖物件）
+  toast('載入模型中…', 'info');
+  const theme = gameMap.theme;
+  const appIds = new Set([...msg.players.map(p => p.app), ...msg.npcs.map(n => n.app)]);
+  const urls = new Set([charUrl('weapon-shooter'), charUrl('aid-glasses')]);
+  for (const id of appIds) urls.add(charUrl(charModelName(SH.appearanceOf(id))));
+  for (const name of MAP_USAGE[theme] || []) urls.add(mapUrl(name));
+  await Promise.all([...urls].map(u => loadGLTF(u).catch(err => {
+    console.warn('模型載入失敗', u, err);
+    toast('部分模型載入失敗，使用簡易模型', 'warn');
+  })));
+  if (endOpen || !self) return;
+  buildMapTemplates(theme);
 
   // 建立場景
   scene = new THREE.Scene();
@@ -723,31 +862,39 @@ function onStarted(msg) {
   buildMapInto(gameMap);
   scene.add(camera);
 
-  // 第一人稱武器
+  // 第一人稱武器（Kenney weapon-shooter + 手臂）
   if (weaponGroup) { camera.remove(weaponGroup); }
   weaponGroup = new THREE.Group();
-  const wmat = new THREE.MeshLambertMaterial({ color: '#455a64' });
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.42), wmat);
-  body.position.set(0.02, -0.02, -0.1); weaponGroup.add(body);
-  const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.24), new THREE.MeshLambertMaterial({ color: '#78909c' }));
-  barrel.position.set(0.02, 0.0, -0.4); weaponGroup.add(barrel);
-  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.08), wmat);
-  grip.position.set(0.02, -0.14, 0.02); grip.rotation.x = 0.25; weaponGroup.add(grip);
-  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.16), new THREE.MeshLambertMaterial({ color: '#f2c9a0' }));
-  hand.position.set(0.02, -0.09, 0.04); weaponGroup.add(hand);
-  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.3), new THREE.MeshLambertMaterial({ color: '#3498db' }));
-  sleeve.position.set(0.04, -0.14, 0.2); weaponGroup.add(sleeve);
-  weaponGroup.position.set(0.34, -0.3, -0.62);
-  weaponGroup.scale.setScalar(0.8);
+  const wgltf = getGltf(charUrl('weapon-shooter'));
+  if (wgltf) {
+    const gun = wgltf.scene.clone(true);
+    gun.traverse(o => { if (o.isMesh) o.material = Array.isArray(o.material) ? o.material.map(mat => cloneMat(mat)) : cloneMat(o.material); });
+    gun.rotation.y = Math.PI;
+    gun.scale.setScalar(1.25);
+    gun.position.set(0.02, 0.0, 0.06);
+    weaponGroup.add(gun);
+  } else {
+    const wmat = new THREE.MeshLambertMaterial({ color: '#455a64' });
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.42), wmat);
+    body.position.set(0.02, -0.02, -0.1); weaponGroup.add(body);
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.05, 0.24), new THREE.MeshLambertMaterial({ color: '#78909c' }));
+    barrel.position.set(0.02, 0.0, -0.4); weaponGroup.add(barrel);
+  }
+  const hand = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.14), new THREE.MeshLambertMaterial({ color: '#f2c9a0' }));
+  hand.position.set(0.02, -0.14, 0.16); weaponGroup.add(hand);
+  const sleeve = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.32), new THREE.MeshLambertMaterial({ color: '#3498db' }));
+  sleeve.position.set(0.04, -0.19, 0.36); weaponGroup.add(sleeve);
+  weaponGroup.position.set(0.42, -0.4, -1.05);
+  weaponGroup.scale.setScalar(0.75);
   camera.add(weaponGroup);
 
   // 角色
   for (const p of msg.players) upsertPlayer(p);
   for (const n of msg.npcs) upsertNpc(n);
 
+  inGame = true;
   showHudOnly();
   updateHudStatic();
-  if (msg.time) { /* 起始時間 0 */ }
 }
 
 function upsertPlayer(p) {
@@ -1075,7 +1222,7 @@ function frame(now) {
       targetRy = selfYawForFacing;
       c.ry = targetRy;
       g.position.set(c.x, 0, c.z);
-      g.rotation.y = c.ry + Math.PI; // 模型面向 +Z，轉成面向移動方向
+      g.rotation.y = c.ry; // 模型面向 +Z，轉成面向移動方向
       g.visible = local.thirdPerson && alive;
       // 隱形：第三人稱半透明
       const invisible = self.invisMs > 0;
@@ -1084,8 +1231,8 @@ function frame(now) {
         setCharOpacity(g, invisible ? 0.28 : 1);
         g.userData.qSprite.visible = false; g.userData.bangSprite.visible = false;
       }
-      // 走路擺動
-      animateLimbs(g, localSpeed, now, dt, c);
+      // 走路動畫
+      updateCharAnimation(g, localSpeed, alive, now, dt, c);
       continue;
     }
     // 遠端角色插值
@@ -1115,7 +1262,7 @@ function frame(now) {
     const moved = Math.hypot(c.x - c.lastX, c.z - c.lastZ) / Math.max(dt, 0.001);
     c.curSpeed += (moved - c.curSpeed) * Math.min(1, dt * 10);
     c.lastX = c.x; c.lastZ = c.z;
-    animateLimbs(g, c.kind === 'copy' || c.kind === 'npc' ? c.curSpeed : c.curSpeed, now, dt, c);
+    updateCharAnimation(g, c.curSpeed, c.kind === 'npc' ? true : c.alive, now, dt, c);
     // 頭頂圖示
     const q = g.userData.qSprite, bang = g.userData.bangSprite;
     if (c.kind === 'npc') {
@@ -1156,22 +1303,23 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 
-function animateLimbs(g, speed, now, dt, c) {
-  const limbs = g.userData.limbs;
-  const amt = Math.min(0.75, speed * 0.18);
-  if (amt > 0.03) {
-    const swing = Math.sin(now * 0.013 * (1 + Math.min(speed, 8) * 0.12)) * amt;
-    limbs.legL.rotation.x = swing;
-    limbs.legR.rotation.x = -swing;
-    limbs.armL.rotation.x = -swing * 0.8;
-    limbs.armR.rotation.x = swing * 0.8;
-  } else {
-    const decay = Math.min(1, dt * 10);
-    limbs.legL.rotation.x += (0 - limbs.legL.rotation.x) * decay;
-    limbs.legR.rotation.x += (0 - limbs.legR.rotation.x) * decay;
-    limbs.armL.rotation.x += (0 - limbs.armL.rotation.x) * decay;
-    limbs.armR.rotation.x += (0 - limbs.armR.rotation.x) * decay;
-  }
+function updateCharAnimation(g, speed, alive, now, dt, c) {
+  const ud = g.userData;
+  if (ud.mixer) ud.mixer.update(dt);
+  const actions = ud.actions || {};
+  let want = 'idle';
+  if (!alive) want = 'die';
+  else if (speed > 5.4) want = 'sprint';
+  else if (speed > 0.6) want = 'walk';
+  if (c.animName === want) return;
+  const prev = actions[c.animName];
+  const next = actions[want] || actions.idle;
+  if (!next) return;
+  c.animName = want;
+  next.reset();
+  if (want === 'die') { next.setLoop(THREE.LoopOnce, 1); next.clampWhenFinished = true; }
+  next.play();
+  if (prev && prev !== next) next.crossFadeFrom(prev, 0.18, false);
 }
 
 // ============================================================

@@ -55,7 +55,11 @@ await page.screenshot({ path: `${SHOTS}/03-lobby.png` });
 
 // 開始對局（單人測試）
 await page.click('#startBtn');
-await sleep(1800);
+for (let i = 0; i < 40; i++) {
+  await sleep(250);
+  if (await page.$eval('#hud', el => !el.classList.contains('hidden'))) break;
+}
+await sleep(800);
 const hudVisible = await page.$eval('#hud', el => !el.classList.contains('hidden'));
 ok(hudVisible, 'HUD 顯示');
 const ammo = await page.$eval('#hudAmmo', el => el.textContent);
